@@ -49,9 +49,9 @@ source. `—` means never checked.
 | Next.js | `^16.4.6` (since 2026-11-18; request guard in `src/proxy.ts`, lint via `eslint .`) | nextjs.org/blog; github.com/vercel/next.js/releases | 2026-11-19 |
 | React / react-dom | `^19.3.1` | react.dev/blog | 2026-11-19 |
 | Tailwind CSS | `^4.3.5` with `@tailwindcss/postcss` (since 2026-11-18; theme in `src/app/globals.css`, palette shades pinned to v3 values) | github.com/tailwindlabs/tailwindcss/releases | 2026-11-19 |
-| TypeScript | `^5` (7.0 is out: queued on the roadmap) | devblogs.microsoft.com/typescript | 2026-11-19 |
+| TypeScript | `^5` (7.0 is out but blocked: its package has no compiler API at its main entry, and `typescript-eslint` 8.74, which `eslint-config-next` lints with, wants `typescript <6.1.0`; `ts-jest` wants `<7`. Next 16.4.6 itself type-checks through the `tsc` CLI and would accept it) | devblogs.microsoft.com/typescript; github.com/typescript-eslint/typescript-eslint/releases | 2026-11-30 |
 | Jest, ts-jest | `^30.5.2`, `^29.4.15` | github.com/jestjs/jest/releases | 2026-11-19 |
-| ESLint, eslint-config-next | `^9.39.2`, `^16.4.6` (ESLint 10 is out: queued on the roadmap) | eslint.org/blog; github.com/vercel/next.js/releases | 2026-11-19 |
+| ESLint, eslint-config-next | `^10.16.0`, `^16.4.6` (since 2026-11-30; `eslint-plugin-react` 7.37, `eslint-plugin-import` 2.32 and `eslint-plugin-jsx-a11y` 6.10 still declare ESLint `<=9` as their peer, so npm warns, but every rule runs) | eslint.org/blog; github.com/vercel/next.js/releases | 2026-11-30 |
 | Radix UI, shadcn/ui pieces | see `package.json` | each package's GitHub releases | 2026-11-19 |
 
 Flag breaking majors, EOL runtimes, and security advisories only. Routine bumps are
