@@ -10,6 +10,10 @@
 
 ---
 
+## 2026-12-02
+
+- **Added** the Glama score badge to the README, linking back to the server's Glama listing, as awesome-mcp-servers asks before it prioritises a PR. *(roadmap: Listings)*
+
 ## 2026-11-30
 
 - **Changed** ESLint from 9 to 10 (`^10.16.0`), with every rule `eslint-config-next` turns on still running. TypeScript stays on 5: TypeScript 7 has no compiler API for `typescript-eslint` to lint with, and `typescript-eslint` accepts TypeScript below 6.1 only. *(roadmap: Finish the refocus)*
