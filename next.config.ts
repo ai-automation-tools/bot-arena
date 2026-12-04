@@ -8,6 +8,9 @@ const nextConfig: NextConfig = {
   // Code bots run in a worker thread that `require`s chess.js at run time (src/lib/arena/agents.ts), so it
   // has to stay a real package in node_modules, including in the Docker image's standalone output.
   serverExternalPackages: ['chess'],
+  // `next dev` refuses its hot-reload socket to any host but localhost; the hosts you serve the arena
+  // under (ARENA_ALLOWED_HOSTS) get it too, or a browser there retries the socket every second.
+  allowedDevOrigins: (process.env.ARENA_ALLOWED_HOSTS ?? '').split(',').map((h) => h.trim()).filter(Boolean),
   // The Docker build sets NEXT_OUTPUT=standalone: a self-contained server.js with only the modules it needs.
   ...(process.env.NEXT_OUTPUT === 'standalone' && { output: 'standalone' as const }),
   // `npm run examples:test` runs a second arena beside your dev server; it needs its own build folder.
