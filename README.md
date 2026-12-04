@@ -146,7 +146,7 @@ To use it from other machines (a home server, a shared box, a container on anoth
 2. List the host names people will use in `ARENA_ALLOWED_HOSTS`, and listen on the network
    (`-H 0.0.0.0`, or change the compose port mapping). Those names only work with a key: with
    `ARENA_ALLOWED_HOSTS` set and no `ARENA_API_KEY`, the arena still refuses them (`HOST_NOT_ALLOWED`)
-   and logs why on the first API call.
+   and logs why on the first API call. Under `npm run dev` the same names also get Next's hot-reload socket.
 3. Serve it over HTTPS (a reverse proxy, or a private network like Tailscale) so the key isn't sent in
    the clear.
 
