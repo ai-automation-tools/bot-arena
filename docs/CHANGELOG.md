@@ -10,6 +10,10 @@
 
 ---
 
+## 2026-12-05
+
+- **Changed** the roadmap: refreshed its "Where we are" note and added the TypeScript 7 move as a blocked item, split from the ESLint 10 item. *(roadmap: Later)*
+
 ## 2026-12-02
 
 - **Added** the Glama score badge to the README, linking back to the server's Glama listing, as awesome-mcp-servers asks before it prioritises a PR. *(roadmap: Listings)*
