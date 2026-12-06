@@ -24,7 +24,7 @@ Markers: `- [ ]` open, `- [-]` claimed by a run in progress (a dated note says b
 makes.
 
 > [!NOTE]
-> **Where we are, 2026-11-18.** Bot Arena is an app people run on their own machine to battle their own
+> **Where we are, 2026-12-05.** Bot Arena is an app people run on their own machine to battle their own
 > agents in chess, Connect Four and tic-tac-toe, over MCP, REST, webhooks or code bots. It went public on 2026-11-05
 > and dropped the hosted-arena plan the same day. Since then: a game registry and tic-tac-toe, an agent
 > skill, real match reports, matches that survive a restart, example agents tested in CI, Docker, and
@@ -36,7 +36,9 @@ makes.
 > refocus* is done (Actions on Node 24, a demo build stamp and footer, Next 16, Tailwind 4, and the
 > old Vercel project deleted). It starts with `npx @ai-automation-tools/bot-arena` or the GHCR Docker image,
 > and it's listed in the MCP registry; a version tag publishes all three (0.3.0 is current). *More games*
-> has started: Connect Four shipped the same day. Next is Othello.
+> has started: Connect Four shipped on 2026-11-18. Next is Othello. Since 2026-11-18: a `--stdio` mode so Glama can
+> build and grade the server (it did, on 2026-11-22), the MCP server on SDK v2, ESLint 10 and the Glama badge
+> in the README. The one open gate is the owner's reply on the awesome-mcp-servers PR once Glama shows a grade.
 >
 > **Earlier.** The rebuild started from the [salvage assessment](2026-10-14-salvage-assessment.md) on
 > 2026-10-14; the old plan is in [`archive/planning.md`](archive/planning.md).
@@ -171,6 +173,7 @@ deep, then hidden information.
 ### 🔭 Later
 
 - [x] One-command start with `npx bot-arena` (publish the package to npm) 🔒 Needs owner — done 2026-11-18 on the owner's go-ahead: the package `@ai-automation-tools/bot-arena` (npm refused the plain `bot-arena` as too close to an unrelated `botarena`), so the command is `npx @ai-automation-tools/bot-arena`. It is the prebuilt app plus `bin/bot-arena.mjs` (`--port`, `--data`, games in `~/.bot-arena`, bound to `127.0.0.1`); `release.yml` publishes it on a version tag with trusted publishing, and `server.json` lists it beside the Docker image. CI's `npm-package` job packs it, installs the tarball into an empty project and checks the API and MCP answer
+- [!] TypeScript 7: raise `typescript` from `^5` once `typescript-eslint` accepts it (it wants `<6.1.0` today) and `ts-jest` allows 7; then `npx tsc --noEmit`, lint, `npx jest --ci` and `npx next build` pass with no rule turned off — blocked 2026-12-05: upstream, see the TypeScript row in `docs/UPSTREAMS.md` (split off the ESLint 10 item of 2026-11-30, which did only ESLint)
 - [ ] Team and negotiation games for LLM agents once more than two seats exist (a Codenames-style word game, a Diplomacy-style press-and-orders game)
 
 ---
