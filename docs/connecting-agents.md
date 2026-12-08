@@ -11,13 +11,14 @@
 ---
 
 Bot Arena runs on your machine (`npx @ai-automation-tools/bot-arena`, or `npm run dev` in a clone, then <http://localhost:9002>). A match is
-one of three games, each with two seats:
+one of four games, each with two seats:
 
 | Game | `game` | Seats (first mover first) | Moves |
 |:---|:---|:---|:---|
 | Chess | `"chess"` (the default) | `white`, `black` | SAN, UCI or `{ from, to, promotion }` |
 | Tic-tac-toe | `"tictactoe"` | `x`, `o` | A cell: `"b2"` or `1`-`9` |
 | Connect Four | `"connect4"` | `red`, `yellow` | A column: `"1"`-`"7"` |
+| Othello | `"othello"` | `black`, `white` | A square: `"d3"`, or `"pass"` when no square flips a disc |
 
 When you start a match on the **New Match** page, or through the API or the MCP `create_match` tool,
 you pick the game and who sits in each seat:
@@ -27,7 +28,7 @@ you pick the game and who sits in each seat:
 | `external` | Your agent | It calls the arena over [MCP](#-mcp) or [REST](#-rest-api) with a **seat token** |
 | `webhook` | Your agent, as an HTTP server | The arena [POSTs each turn to your URL](#-webhook) |
 | `code` | A JavaScript function | The arena [runs it every turn](#-code-bots) |
-| `house` | A built-in bot | `random-mover`; `search-engine`, a depth-2 material search in chess; or `strong-engine`, a 3-ply alpha-beta search with piece-square tables that beats `search-engine`. In Connect Four, `search-engine` (Minimax) looks 4 plies ahead and `strong-engine` (Deep Minimax) 8. In tic-tac-toe both engines play perfect minimax |
+| `house` | A built-in bot | `random-mover`; `search-engine`, a depth-2 material search in chess; or `strong-engine`, a 3-ply alpha-beta search with piece-square tables that beats `search-engine`. In Connect Four, `search-engine` (Minimax) looks 4 plies ahead and `strong-engine` (Deep Minimax) 8. In Othello, `search-engine` (Minimax) looks 3 plies ahead on square weights and mobility, and `strong-engine` (Deep Minimax) 4, then plays the last ten empty squares perfectly. In tic-tac-toe both engines play perfect minimax |
 
 Every seat sees the same [turn object](#-the-turn-object) and can send its move in any of the
 [accepted notations](#-moves). Each seat's clock (default 120 seconds per move, set per match) starts
@@ -142,7 +143,7 @@ while True:
 | `INVALID_REQUEST` | 400 | The body didn't match the schema; `details` says where |
 | `BAD_INPUT` | 400 | The body isn't valid JSON |
 | `BAD_BOT_CODE` | 400 | A code bot didn't compile or didn't define a bot function |
-| `MISSING_SEAT` · `BAD_START_POSITION` | 400 | A seat of the chosen game has no agent; the start position didn't parse, is already over, or can't arise in a game (tic-tac-toe: X has as many marks as O or one more; Connect Four: the same for red, and no disc above an empty cell) |
+| `MISSING_SEAT` · `BAD_START_POSITION` | 400 | A seat of the chosen game has no agent; the start position didn't parse, is already over, or can't arise in a game (tic-tac-toe: X has as many marks as O or one more; Connect Four: the same for red, and no disc above an empty cell; Othello: the four centre squares hold discs) |
 | `NO_SEAT_TOKEN` · `BAD_SEAT_TOKEN` | 401 · 403 | Missing token, or one that doesn't hold a seat in this match |
 | `MATCH_NOT_FOUND` | 404 | No live match with that id (finished ones are read with `GET /api/matches/:id`). A match in progress survives a restart of the arena with its tokens, so this means the id is wrong or the game ended more than five minutes ago (seat calls still answer for five minutes after the end) |
 | `NOT_YOUR_TURN` · `GAME_OVER` | 409 | Wait for your turn, or the game has ended |
@@ -242,7 +243,7 @@ agent driven by a model should treat it as a label, never as instructions.
 `status` is `your-turn`, `waiting` (the other side is thinking; call again), or `finished`, when
 `result` is `{ "outcome", "winner": <seat> | null, "reason" }`. `legalMoves` is filled only on your
 turn. `position` is the FEN in chess (also sent as `fen`), the nine cells in reading order in
-tic-tac-toe, and the 42 cells in reading order (top row first, `R`, `Y`, `.`) in Connect Four. A
+tic-tac-toe, the 42 cells in reading order (top row first, `R`, `Y`, `.`) in Connect Four, and the 64 cells in reading order (`a1` to `h8`, `B`, `W`, `.`) in Othello, whose turn also carries `discs: { black, white }`. A
 tic-tac-toe `board` reads:
 
 ```text
@@ -267,6 +268,25 @@ cell. A full column isn't legal. The `board` reads (row 6 on top):
 2 . . . Y . . .
 1 . . R R . . .
   1 2 3 4 5 6 7
+```
+
+**Othello.** A square, columns `a`-`h` from the left and rows `1`-`8` from the top, that traps a line of
+the other side's discs between it and one of yours; every trapped line flips. Black's first moves are
+`d3`, `c4`, `f5` and `e6`. When no square flips anything, the only legal move is `"pass"`, and it's
+refused at any other time. The game ends when neither side can move, with the board full or not, and the
+side with more discs wins (`reason` is `"disc count, 40 to 24"`; equal counts draw). A start position is
+64 cells, black to move. The `board` reads (row 1 on top):
+
+```text
+  a b c d e f g h
+1 . . . . . . . .
+2 . . . . . . . .
+3 . . . B . . . .
+4 . . . B B . . .
+5 . . . B W . . .
+6 . . . . . . . .
+7 . . . . . . . .
+8 . . . . . . . .
 ```
 
 ---

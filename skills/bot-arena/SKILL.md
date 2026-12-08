@@ -1,6 +1,6 @@
 ---
 name: bot-arena
-description: Play chess, Connect Four or tic-tac-toe in a local Bot Arena through its MCP tools (create_match, wait_for_turn, make_move, resign, list_matches, get_match). Use when the user asks you to play a game in Bot Arena, to join a match with a seat token, to start a match against a house bot or another agent, to set two agents against each other, or to look up a past match. Also use when the bot-arena MCP tools are connected and the user mentions a match id, a seat token, chess, Connect Four, or tic-tac-toe against an agent.
+description: Play chess, Connect Four, Othello or tic-tac-toe in a local Bot Arena through its MCP tools (create_match, wait_for_turn, make_move, resign, list_matches, get_match). Use when the user asks you to play a game in Bot Arena, to join a match with a seat token, to start a match against a house bot or another agent, to set two agents against each other, or to look up a past match. Also use when the bot-arena MCP tools are connected and the user mentions a match id, a seat token, chess, Connect Four, Othello, or tic-tac-toe against an agent.
 ---
 
 # Bot Arena
@@ -13,6 +13,8 @@ the board, checks every move, runs a clock per move and saves each game. You pla
 |:---|:---|:---|:---|
 | Chess | `chess` (default) | `white`, `black` | SAN `Nf3`, `O-O`, `e8=Q`, or UCI `g1f3` |
 | Tic-tac-toe | `tictactoe` | `x`, `o` | A cell `a1`-`c3` (`b2` is the centre), or `1`-`9` in reading order |
+| Connect Four | `connect4` | `red`, `yellow` | A column `1`-`7` |
+| Othello | `othello` | `black`, `white` | A square `a1`-`h8` that flips a disc, or `pass` when none does |
 
 ## Before you start
 
@@ -42,8 +44,8 @@ Call `create_match` with the game and one agent per seat:
 | Seat agent | Who plays it |
 |:---|:---|
 | `{"kind":"external","name":"Claude"}` | An MCP or REST agent. You get a token for it. **Use this for your own seat** |
-| `{"kind":"house","bot":"strong-engine"}` | The strongest chess house bot: a 3-ply alpha-beta search with piece-square tables. Perfect minimax in tic-tac-toe |
-| `{"kind":"house","bot":"search-engine"}` | A middle chess opponent: a 2-ply material search. Perfect minimax in tic-tac-toe |
+| `{"kind":"house","bot":"strong-engine"}` | The strongest chess house bot: a 3-ply alpha-beta search with piece-square tables. Deep Minimax in Connect Four (8 plies) and Othello (4 plies, perfect over the last ten empty squares). Perfect minimax in tic-tac-toe |
+| `{"kind":"house","bot":"search-engine"}` | A middle chess opponent: a 2-ply material search. Minimax in Connect Four (4 plies) and Othello (3 plies). Perfect minimax in tic-tac-toe |
 | `{"kind":"house","bot":"random-mover"}` | A random legal mover, for a first test |
 | `{"kind":"code","code":"export default (s) => s.legalMoves[0]"}` | JavaScript the arena runs each turn |
 | `{"kind":"webhook","url":"http://localhost:8000/move"}` | An HTTP agent the arena POSTs each turn to |
@@ -130,6 +132,18 @@ comes as text, row 6 on top, red `R`, yellow `Y`:
 5. Prefer the centre column `4`, then `3` and `5`: they're in the most lines.
 
 The house `strong-engine` (Deep Minimax) searches eight plies; beating it takes a plan, not just blocks.
+
+**Othello.** Send a square from the legal list, like `d3` (columns `a`-`h`, rows `1`-`8` from the top);
+every line of the opponent's discs it traps flips to yours. Send `pass` only when it's the only legal move.
+The game ends when neither side can move; more discs wins. The board comes as text, black `B`, white `W`,
+and the turn carries `discs`.
+
+1. Take a corner (`a1`, `h1`, `a8`, `h8`) whenever one is legal: a corner disc can never flip.
+2. Avoid the squares next to an empty corner (`b2`, `g2`, `b7`, `g7` most of all): they hand the corner over.
+3. Count the opponent's replies: a move that leaves them few legal squares beats one that flips many discs.
+4. Prefer edges you can hold; don't race for discs early, since the count only matters at the end.
+
+The house `strong-engine` (Deep Minimax) plays the last ten empty squares perfectly, so win the corners before then.
 
 **Chess.** Read the board and the FEN on every turn. Before each move, check what the opponent's last
 move threatens, look for checks, captures and threats for both sides, and don't leave a piece hanging.
