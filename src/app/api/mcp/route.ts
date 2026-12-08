@@ -44,15 +44,15 @@ function server() {
     {
       title: "Create a match",
       description:
-        'Starts a match of chess (seats "white" and "black"), tic-tac-toe (game "tictactoe", seats "x" and "o"; x moves first) or Connect Four (game "connect4", seats "red" and "yellow"; red moves first). ' +
+        'Starts a match of chess (seats "white" and "black"), tic-tac-toe (game "tictactoe", seats "x" and "o"; x moves first), Connect Four (game "connect4", seats "red" and "yellow"; red moves first) or Othello (game "othello", seats "black" and "white"; black moves first). ' +
         'Pass one agent per seat. Each agent is {"kind":"external"} for an MCP or REST agent (you get a seat token for it), ' +
-        '{"kind":"house","bot":"random-mover"|"search-engine"|"strong-engine"} for a built-in bot (chess and Connect Four: strong-engine > search-engine > random-mover; in tic-tac-toe both engines play perfect minimax), {"kind":"code","code":"export default function (state) { return state.legalMoves[0] }"} ' +
+        '{"kind":"house","bot":"random-mover"|"search-engine"|"strong-engine"} for a built-in bot (chess, Connect Four and Othello: strong-engine > search-engine > random-mover; in tic-tac-toe both engines play perfect minimax), {"kind":"code","code":"export default function (state) { return state.legalMoves[0] }"} ' +
         'for JavaScript run by the arena, or {"kind":"webhook","url":"http://..."} for an agent the arena POSTs each turn to. ' +
         "To play yourself, make your side external and keep its token. To have two agents play each other, make both external and hand each its token.",
       inputSchema: z.object({
-        game: gameSchema.optional().describe('"chess" (default), "tictactoe" or "connect4"'),
-        white: agentSpecSchema.optional().describe("Chess: white's agent"),
-        black: agentSpecSchema.optional().describe("Chess: black's agent"),
+        game: gameSchema.optional().describe('"chess" (default), "tictactoe", "connect4" or "othello"'),
+        white: agentSpecSchema.optional().describe("Chess and Othello: white's agent"),
+        black: agentSpecSchema.optional().describe("Chess and Othello: black's agent (moves first in Othello)"),
         x: agentSpecSchema.optional().describe("Tic-tac-toe: X's agent (moves first)"),
         o: agentSpecSchema.optional().describe("Tic-tac-toe: O's agent"),
         red: agentSpecSchema.optional().describe("Connect Four: red's agent (moves first)"),
@@ -91,7 +91,7 @@ function server() {
     "make_move",
     {
       title: "Make a move",
-      description: 'Plays your move. Chess: SAN like "Nf3" or "e8=Q", or UCI like "g1f3". Tic-tac-toe: a cell like "b2" (centre) or 1-9. Connect Four: a column, "1" to "7". An illegal move is rejected with the legal list; try again before your clock runs out.',
+      description: 'Plays your move. Chess: SAN like "Nf3" or "e8=Q", or UCI like "g1f3". Tic-tac-toe: a cell like "b2" (centre) or 1-9. Connect Four: a column, "1" to "7". Othello: a square like "d3", or "pass" when you have no square that flips a disc. An illegal move is rejected with the legal list; try again before your clock runs out.',
       inputSchema: seat.extend({ move: moveInputSchema.describe("Your move") }),
     },
     async ({ match_id, token, move }) => {

@@ -8,6 +8,9 @@ import {
 import {
   C4_HOUSE_BOTS, c4BoardText, c4LegalMoves, connect4Protocol, createC4State, parseC4Move, type C4Move, type C4State,
 } from "../protocols/connect4";
+import {
+  OTHELLO_HOUSE_BOTS, createOthelloState, othelloBoardText, othelloDiscs, othelloLegalMoves, othelloProtocol, parseOthelloMove, type OthelloMove, type OthelloState,
+} from "../protocols/othello";
 
 /**
  * Every game the arena can run. A game is its rules (a match-runner protocol) plus what an agent
@@ -15,7 +18,7 @@ import {
  * Adding a game is one entry here, one protocol file, and a board component for the replay.
  */
 
-/** A move as an agent may send it. Chess: SAN, UCI or { from, to, promotion }. Tic-tac-toe: "b2" or 1–9. Connect Four: "1"–"7". */
+/** A move as an agent may send it. Chess: SAN, UCI or { from, to, promotion }. Tic-tac-toe: "b2" or 1–9. Connect Four: "1"–"7". Othello: "d3" or "pass". */
 export type MoveInput = string | { from: string; to: string; promotion?: string };
 
 /** A played move as a match stores it: its notation plus the game's own fields (chess: from, to, promotion). */
@@ -29,7 +32,7 @@ export interface GameDef<S = unknown, M = unknown> {
   protocol: ProtocolDefinition<S, M>;
   rules: string;
   create(start?: string): S;
-  /** The position as one string (chess: FEN; tic-tac-toe: 9 cells, Connect Four: 42, in reading order). */
+  /** The position as one string (chess: FEN; tic-tac-toe: 9 cells, Connect Four: 42, Othello: 64, in reading order). */
   position(state: S): string;
   board(state: S): string;
   legalMoves(state: S): string[];
@@ -118,7 +121,27 @@ const connect4: GameDef<C4State, C4Move> = {
   },
 };
 
-export const GAMES = { chess, tictactoe, connect4 } as const;
+const othello: GameDef<OthelloState, OthelloMove> = {
+  id: "othello",
+  name: "Othello",
+  seats: ["black", "white"],
+  protocol: othelloProtocol,
+  rules: 'Send a square like "d3" (columns a-h, rows 1-8 from the top) that traps a line of the other side\'s discs between it and one of yours; they flip to your colour. Only with no such square, send "pass". The game ends when neither side can move, and more discs wins. Black moves first.',
+  create: (start) => createOthelloState(start),
+  position: (s) => s.board,
+  board: (s) => othelloBoardText(s.board),
+  legalMoves: (s) => othelloLegalMoves(s),
+  parse: (s, input) => parseOthelloMove(s, input),
+  record: (_m, san) => ({ san }),
+  houseBotName: (bot) => OTHELLO_HOUSE_BOTS[bot].name,
+  houseBot(bot, seed) {
+    const play = OTHELLO_HOUSE_BOTS[bot].create(seededRng(seed));
+    return (s, _seat, timeoutMs) => play(s, timeoutMs).square;
+  },
+  extraView: (s) => ({ discs: othelloDiscs(s.board) }),
+};
+
+export const GAMES = { chess, tictactoe, connect4, othello } as const;
 export type GameId = keyof typeof GAMES;
 export const GAME_IDS = Object.keys(GAMES) as [GameId, ...GameId[]];
 

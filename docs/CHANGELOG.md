@@ -10,6 +10,10 @@
 
 ---
 
+## 2026-12-07
+
+- **Added** Othello: seats `black` (first) and `white`, a move is a square like `d3` that flips at least one disc, `pass` only when no square does, and the game ends when neither side can move, won on disc count (equal counts draw). House bots Random Mover, Minimax (3 plies) and Deep Minimax (4 plies, then a perfect search over the last ten empty squares). On New Match, MCP and REST, with an Othello board in the replay and live views, two demo replays, and both example agents playing it in `examples:test`. *(roadmap: More games)*
+
 ## 2026-12-05
 
 - **Changed** the roadmap: refreshed its "Where we are" note and added the TypeScript 7 move as a blocked item, split from the ESLint 10 item. *(roadmap: Later)*

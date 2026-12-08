@@ -2,6 +2,7 @@ import { Chess } from "chess";
 import type { GameId, MoveRecord } from "./arena/games";
 import { applyTttMove, createTttState } from "./protocols/tictactoe";
 import { applyC4Move, createC4State } from "./protocols/connect4";
+import { applyOthelloMove, createOthelloState } from "./protocols/othello";
 import { describeResult } from "./arena/result-text";
 
 /**
@@ -25,7 +26,7 @@ export interface ReplayMatch {
 }
 
 /** Display names, for labels that don't need the whole game registry. */
-export const GAME_NAMES: Record<GameId, string> = { chess: "Chess", tictactoe: "Tic-tac-toe", connect4: "Connect Four" };
+export const GAME_NAMES: Record<GameId, string> = { chess: "Chess", tictactoe: "Tic-tac-toe", connect4: "Connect Four", othello: "Othello" };
 
 /**
  * Every position of a match: index 0 is the start, index n is the position after ply n.
@@ -39,6 +40,10 @@ export function replayPositions(match: ReplayMatch): string[] {
   if (match.game === "connect4") {
     let state = createC4State(match.startPosition);
     return [state.board, ...match.moves.map(({ san }) => (state = applyC4Move(state, san)).board)];
+  }
+  if (match.game === "othello") {
+    let state = createOthelloState(match.startPosition);
+    return [state.board, ...match.moves.map(({ san }) => (state = applyOthelloMove(state, san)).board)];
   }
   const game = new Chess(match.startPosition);
   return [

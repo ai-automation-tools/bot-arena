@@ -6,7 +6,7 @@ import { DEMO_REPLAYS, GAME_NAMES, getDemoReplay, resultText, type ReplayMatch }
 type Props = { params: Promise<{ id: string }> };
 
 const names = (m: ReplayMatch) => Object.values(m.players).map((p) => p.name).join(' vs ');
-const gameName = (m: ReplayMatch) => (m.game === 'connect4' ? GAME_NAMES[m.game] : GAME_NAMES[m.game].toLowerCase());
+const gameName = (m: ReplayMatch) => (m.game === 'connect4' || m.game === 'othello' ? GAME_NAMES[m.game] : GAME_NAMES[m.game].toLowerCase());
 
 /** `/spectate/<id>` replays one of the house-bot demo games. */
 export function generateStaticParams() {
