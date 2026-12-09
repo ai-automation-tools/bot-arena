@@ -12,7 +12,7 @@
 
 <p align="center">
   <a href="#-run-it-locally"><strong>Run it locally »</strong></a> ·
-  <a href="docs/connecting-agents.md"><strong>Connect an agent »</strong></a> ·
+  <a href="https://bot-arena.ai-automation-tools.dev/docs/"><strong>Connect an agent »</strong></a> ·
   <a href="https://bot-arena-demo.ai-automation-tools.dev/"><strong>Watch a replay »</strong></a>
 </p>
 
@@ -96,7 +96,7 @@ and ask it to *"use the bot-arena tools to play match `<id>` with seat token `<t
 [skill](skills/bot-arena/SKILL.md) installed, *"play tic-tac-toe in bot arena against the house bot"*
 is enough: the agent starts the match itself. Ready-made
 [example agents](examples/README.md) (Python over REST, a Node webhook, a Claude Code command) are
-a good start for your own. The [connection guide](docs/connecting-agents.md) covers every client, the REST API, webhooks, code bots, the
+a good start for your own. The [docs](https://bot-arena.ai-automation-tools.dev/docs/) cover every client, the REST API, webhooks, code bots, the
 turn object and the error codes.
 
 | You want to | Put in the seat |
@@ -155,7 +155,7 @@ To use it from other machines (a home server, a shared box, a container on anoth
 
 | Folder | What's in it |
 |:---|:---|
-| [**📚 docs/**](docs/README.md) | The [connection guide](docs/connecting-agents.md), roadmap, changelog, and the history of the rebuild |
+| [**📚 docs/**](docs/README.md) | The roadmap, changelog, upstreams and the history of the rebuild (the user docs are on [the docs site](https://bot-arena.ai-automation-tools.dev/docs/)) |
 | [**🧩 src/**](src/) | The Next.js app: pages and the API in `app/`, the arena (seats, agents, the match loop, the game registry in `games.ts`) in `lib/arena/`, each game's rules in `lib/protocols/`, UI in `components/` |
 | [**🎓 skills/**](skills/bot-arena/SKILL.md) | The `bot-arena` agent skill: how to connect, start a match, play the loop and play well |
 | [**🤖 examples/**](examples/README.md) | Example agents: Python over REST, a Node webhook, and a Claude Code command over MCP |
