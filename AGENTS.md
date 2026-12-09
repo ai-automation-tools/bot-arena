@@ -31,8 +31,8 @@ Work queue: [`docs/ROADMAP.md`](docs/ROADMAP.md), top to bottom.
   registry and move parsing (`games.ts`), the seat kinds (`agents.ts`), the turn object every agent sees (`view.ts`) and the zod schemas
   and error shape shared by the API and MCP (`schema.ts`). REST routes live in `src/app/api/matches/`;
   the MCP server (Streamable HTTP, stateless, `@modelcontextprotocol/server` v2: the 2026-07-28 revision plus the 2025 `initialize` handshake) is `src/app/api/mcp/route.ts`.
-  The agent-facing contract is [`docs/connecting-agents.md`](docs/connecting-agents.md): change it in the
-  same commit as any change to a tool, route, the turn object or an error code.
+  The agent-facing contract is the [docs site](https://bot-arena.ai-automation-tools.dev/docs/) (see *Docs site*): change
+  its pages in the same run as any change to a tool, route, the turn object or an error code.
 - `src/proxy.ts` refuses API calls whose Host or Origin isn't this machine (DNS rebinding,
   cross-site), and with `ARENA_API_KEY` set requires the key on every page and API call (`X-Arena-Key`,
   or the httpOnly cookie `/unlock` sets via `src/app/api/unlock/`).
@@ -113,11 +113,43 @@ If a roadmap item seems to need one of these, stop and flag it in the PR body.
   npm never packs a `node_modules` folder, so the launcher recreates them. CI's `npm-package` job packs,
   installs and runs it. A runtime package must stay in `dependencies`, not `devDependencies`.
 
+## Docs site
+
+The user docs live at <https://bot-arena.ai-automation-tools.dev/docs/>, in the `docs/` folder of the
+[`bot-arena-site`](https://github.com/ai-automation-tools/bot-arena-site) repo (cloned beside this one as
+`bot-arena-site`). This repo keeps the setup docs (README: run it, Docker, running it safely) and the project docs
+(`docs/`: roadmap, changelog, upstreams, history). Never add a user guide back to this repo, and point any link a
+user follows (UI text, `--help`, MCP tool descriptions, README) at a docs page, not at a repo file.
+
+**When a change needs a docs update:** a new feature or changed behaviour; a fix to a bug the docs describe, work
+around or list as a limit; a game, seat kind, house bot, setting, `.env` variable, file location, command, route, MCP
+tool, turn-object field or error code added, renamed or removed; a security-model change. Refactors, tests and
+changes no user can notice need none.
+
+| Page | Covers | Code |
+|:---|:---|:---|
+| `index.html` | Introduction and the page cards | |
+| `games.html` | The games, the seat kinds and house bots, the move clock and forfeits | `src/lib/arena/games.ts`, `agents.ts`, `src/lib/house-bots.ts` |
+| `mcp.html` | Connecting MCP clients, `--stdio`, the six tools | `src/app/api/mcp/route.ts`, `bin/bot-arena.mjs` |
+| `rest-api.html` | The REST routes, seat tokens, the access-key header, seat specs | `src/app/api/matches/`, `src/lib/arena/schema.ts` |
+| `webhooks.html` | Webhook seats: the request, the reply and its limits | `src/lib/arena/agents.ts` |
+| `code-bots.html` | Code-bot seats: what the code gets, the worker and the time cap | `src/lib/arena/agents.ts` |
+| `turn-object.html` | The turn object every seat receives | `src/lib/arena/view.ts` |
+| `moves.html` | Each game's move notation and text board | `src/lib/protocols/`, `src/lib/arena/games.ts` |
+| `errors.html` | Every error code and status | `src/lib/arena/arena.ts` (`ArenaError`), `schema.ts`, `src/proxy.ts` |
+
+**How:** in a worktree of `bot-arena-site`, on a branch with **exactly this PR's branch name** (the org PR sweep pairs
+the two by name and merges the site PR first), edit the HTML by hand. A new `h2`/`h3` needs an `id`, `tabindex="-1"`
+and an outline entry; a new page goes in every page's sidebar (the site's `AGENTS.md` has the rules). Link the two
+PRs both ways.
+
+**Every PR body has a `Docs site:` line**: the site PR's link, or `no change` and why.
+
 ## What "done" means for a roadmap item
 
 1. The item's own text is true of the code, checked by running it.
 2. The verify commands pass, and new behaviour has a test.
-3. Anything the change made untrue is fixed: `README.md`, `docs/`, this file.
+3. Anything the change made untrue is fixed: `README.md`, `docs/`, this file, and the docs site's pages (*Docs site*).
 4. `docs/CHANGELOG.md` has a line for it, tagged with the roadmap phase in italics, in the same
    commit that flips the box to `- [x]` with a `— done YYYY-MM-DD:` note.
 5. It's on a `roadmap/auto-<date>` branch with a PR into `main`. Never push to `main`.
