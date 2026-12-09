@@ -35,8 +35,11 @@ export default function ConnectPage() {
       </div>
       <ConnectSnippets />
       <p className="text-sm text-muted-foreground">
-        The full reference, with the turn object and every error code, is <code>docs/connecting-agents.md</code> in the repo.
-        The arena only answers this machine; read the README before opening it to a network.
+        The full reference, with the turn object and every error code, is in the{' '}
+        <a className="text-accent underline" href="https://bot-arena.ai-automation-tools.dev/docs/">Bot Arena docs</a>.
+        The arena only answers this machine; read the{' '}
+        <a className="text-accent underline" href="https://github.com/ai-automation-tools/bot-arena#-running-it-safely">README</a>{' '}
+        before opening it to a network.
       </p>
     </div>
   );

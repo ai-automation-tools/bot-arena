@@ -8,6 +8,7 @@ Or let the agent start its own game against a house bot:
     python agent.py --game tictactoe --opponent search-engine
     python agent.py --game chess --opponent random-mover
     python agent.py --game connect4 --opponent search-engine
+    python agent.py --game othello --opponent strong-engine
 
 The loop is the whole protocol: wait for your turn (a long poll), send a move, repeat until the game
 is finished. `choose_move` is where your own agent's thinking goes; swap it for a model call.
@@ -109,7 +110,20 @@ def connect4_move(turn: dict) -> str:
     return str(min(cols, key=lambda col: abs(col - 4)))
 
 
-MOVERS = {"tictactoe": tictactoe_move, "chess": chess_move, "connect4": connect4_move}
+OTHELLO_CORNERS = {"a1", "h1", "a8", "h8"}
+OTHELLO_NEAR_CORNERS = {"b1", "a2", "b2", "g1", "h2", "g2", "a7", "b8", "b7", "h7", "g8", "g7"}
+
+
+def othello_move(turn: dict) -> str:
+    """A corner if one is open, else a square that doesn't hand one over, else whatever is legal ("pass" included)."""
+    legal = turn["legalMoves"]
+    for pool in ([m for m in legal if m in OTHELLO_CORNERS], [m for m in legal if m not in OTHELLO_NEAR_CORNERS]):
+        if pool:
+            return random.choice(pool)
+    return random.choice(legal)
+
+
+MOVERS = {"tictactoe": tictactoe_move, "chess": chess_move, "connect4": connect4_move, "othello": othello_move}
 
 
 def choose_move(turn: dict) -> str:
@@ -140,7 +154,7 @@ def main() -> int:
     p.add_argument("--base", default="http://localhost:9002", help="the arena's address")
     p.add_argument("--match", help="match id to join (with --token)")
     p.add_argument("--token", help="your seat token")
-    p.add_argument("--game", choices=["chess", "tictactoe", "connect4"], default="tictactoe", help="game to start when no --match is given")
+    p.add_argument("--game", choices=["chess", "tictactoe", "connect4", "othello"], default="tictactoe", help="game to start when no --match is given")
     p.add_argument("--opponent", choices=["random-mover", "search-engine", "strong-engine"], default="random-mover", help="house bot to start against")
     p.add_argument("--name", default="Python REST agent")
     p.add_argument("--key", default=os.environ.get("ARENA_API_KEY"), help="the arena's access key, if it has one (default: $ARENA_API_KEY)")
@@ -154,7 +168,7 @@ def main() -> int:
             p.error("--match needs --token")
         match, token = args.match, args.token
     else:
-        me, them = {"tictactoe": ("x", "o"), "connect4": ("red", "yellow")}.get(args.game, ("white", "black"))
+        me, them = {"tictactoe": ("x", "o"), "connect4": ("red", "yellow"), "othello": ("black", "white")}.get(args.game, ("white", "black"))
         created = arena.call("POST", "/api/matches", {
             "game": args.game,
             me: {"kind": "external", "name": args.name},

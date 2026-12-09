@@ -1,6 +1,7 @@
 import type { DemoMatch } from "./demo-match";
 import { playTttDemo } from "./protocols/tictactoe";
 import { playC4Demo } from "./protocols/connect4";
+import { playOthelloDemo } from "./protocols/othello";
 import type { ReplayMatch } from "./replay";
 import engineVsRandom from "@/data/demo-matches/engine-vs-random.json";
 import randomVsEngine from "@/data/demo-matches/random-vs-engine.json";
@@ -20,7 +21,7 @@ const fromChessFixture = (m: DemoMatch): ReplayMatch => ({
   finalFen: m.finalFen,
 });
 
-/** The demo games, in the order the lobby lists them. The tic-tac-toe and Connect Four ones are played at build time. */
+/** The demo games, in the order the lobby lists them. The tic-tac-toe, Connect Four and Othello ones are played at build time. */
 export const DEMO_REPLAYS: ReplayMatch[] = [
   ...([engineVsRandom, randomVsEngine, engineVsEngine] as DemoMatch[]).map(fromChessFixture),
   playTttDemo("ttt-minimax-vs-random", 7, "search-engine", "random-mover"),
@@ -28,6 +29,8 @@ export const DEMO_REPLAYS: ReplayMatch[] = [
   playTttDemo("ttt-minimax-vs-minimax", 3, "search-engine", "search-engine"),
   playC4Demo("c4-deep-vs-minimax", 4, "strong-engine", "search-engine"),
   playC4Demo("c4-minimax-vs-random", 2, "search-engine", "random-mover"),
+  playOthelloDemo("othello-deep-vs-minimax", 5, "strong-engine", "search-engine"),
+  playOthelloDemo("othello-minimax-vs-random", 3, "search-engine", "random-mover"),
 ];
 
 export function getDemoReplay(id: string): ReplayMatch | undefined {

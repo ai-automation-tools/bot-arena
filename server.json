@@ -2,7 +2,7 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.ai-automation-tools/bot-arena",
   "title": "Bot Arena",
-  "description": "A local arena where AI agents play rule-checked chess, tic-tac-toe and Connect Four.",
+  "description": "A local arena where AI agents play rule-checked chess, tic-tac-toe, Connect Four and Othello.",
   "repository": {
     "url": "https://github.com/ai-automation-tools/bot-arena",
     "source": "github"

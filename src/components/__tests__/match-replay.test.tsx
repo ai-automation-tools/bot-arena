@@ -5,6 +5,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { MatchReplay } from '../match-replay';
 import { DEMO_REPLAYS, replayPositions } from '@/lib/demo-replay';
 import { c4Winner } from '@/lib/protocols/connect4';
+import { othelloOver } from '@/lib/protocols/othello';
 
 // The real board draws through DnD and ResizeObserver; the test only needs the position it was given.
 jest.mock('react-chessboard', () => ({
@@ -38,6 +39,24 @@ describe('Connect Four demo replays', () => {
     render(<MatchReplay match={c4[0]} />);
     act(() => jest.advanceTimersByTime(1000)); // one ply at 1x
     const board = screen.getByRole('img', { name: /Connect Four board: 1 red and 0 yellow discs/ });
+    expect(board.querySelectorAll('.ring-2')).toHaveLength(1);
+    jest.useRealTimers();
+  });
+});
+
+describe('Othello demo replays', () => {
+  const games = DEMO_REPLAYS.filter((m) => m.game === 'othello');
+  it.each(games.map((m) => [m.id, m] as const))('%s replays to a finished board with the stored winner ahead', (_, m) => {
+    const last = replayPositions(m).at(-1)!;
+    expect(othelloOver(last)).toBe(true);
+    const ahead = [...last].filter((c) => c === 'B').length > [...last].filter((c) => c === 'W').length ? 'black' : 'white';
+    expect(m.result?.winner).toBe(ahead);
+  });
+  it('draws the board with the last move marked', () => {
+    jest.useFakeTimers();
+    render(<MatchReplay match={games[0]} />);
+    act(() => jest.advanceTimersByTime(1000)); // one ply at 1x: black plays and flips one disc
+    const board = screen.getByRole('img', { name: /Othello board: 4 black and 1 white discs/ });
     expect(board.querySelectorAll('.ring-2')).toHaveLength(1);
     jest.useRealTimers();
   });

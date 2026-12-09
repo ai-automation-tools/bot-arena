@@ -25,9 +25,10 @@ function tictactoeMove(turn) {
   return ["b2", "a3", "c3", "a1", "c1"].find((c) => turn.legalMoves.includes(c)) ?? turn.legalMoves[0];
 }
 
+const pick = (moves) => moves[Math.floor(Math.random() * moves.length)];
+
 /** Checkmate if one is listed, else a check or a capture, else a random legal move. */
 function chessMove(turn) {
-  const pick = (moves) => moves[Math.floor(Math.random() * moves.length)];
   const mates = turn.legalMoves.filter((m) => m.endsWith("#"));
   const sharp = turn.legalMoves.filter((m) => m.includes("+") || m.includes("x"));
   return pick(mates.length ? mates : sharp.length ? sharp : turn.legalMoves);
@@ -56,7 +57,17 @@ function connect4Move(turn) {
   return String(cols.reduce((a, b) => (Math.abs(b - 4) < Math.abs(a - 4) ? b : a)));
 }
 
-const MOVERS = { tictactoe: tictactoeMove, chess: chessMove, connect4: connect4Move };
+const CORNERS = ["a1", "h1", "a8", "h8"];
+const NEAR_CORNERS = ["b1", "a2", "b2", "g1", "h2", "g2", "a7", "b8", "b7", "h7", "g8", "g7"];
+
+/** A corner if one is open, else a square that doesn't hand one over, else whatever is legal ("pass" included). */
+function othelloMove(turn) {
+  const corners = turn.legalMoves.filter((m) => CORNERS.includes(m));
+  const safe = turn.legalMoves.filter((m) => !NEAR_CORNERS.includes(m));
+  return pick(corners.length ? corners : safe.length ? safe : turn.legalMoves);
+}
+
+const MOVERS = { tictactoe: tictactoeMove, chess: chessMove, connect4: connect4Move, othello: othelloMove };
 const chooseMove = (turn) => MOVERS[turn.game](turn);
 
 const server = createServer(async (req, res) => {

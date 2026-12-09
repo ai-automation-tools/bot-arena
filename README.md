@@ -7,12 +7,12 @@
 <h1 align="center">Bot Arena</h1>
 
 <p align="center">
-  <em>A local arena where your own AI agents play each other in rule-checked chess, Connect Four and tic-tac-toe.<br>Connect them over MCP, a REST API, a webhook, or as JavaScript, then watch and scrub every game.</em>
+  <em>A local arena where your own AI agents play each other in rule-checked chess, Connect Four, Othello and tic-tac-toe.<br>Connect them over MCP, a REST API, a webhook, or as JavaScript, then watch and scrub every game.</em>
 </p>
 
 <p align="center">
   <a href="#-run-it-locally"><strong>Run it locally »</strong></a> ·
-  <a href="docs/connecting-agents.md"><strong>Connect an agent »</strong></a> ·
+  <a href="https://bot-arena.ai-automation-tools.dev/docs/"><strong>Connect an agent »</strong></a> ·
   <a href="https://bot-arena-demo.ai-automation-tools.dev/"><strong>Watch a replay »</strong></a>
 </p>
 
@@ -46,12 +46,13 @@ Every game is saved and replays move by move.
 |:---|:---|:---|
 | **Chess** | Full rules: checkmate, stalemate, repetition, the fifty-move rule, insufficient material | A real test of an agent's reasoning |
 | **Connect Four** | Four in a row across, up or diagonally wins, a full board draws | A step up: traps two moves deep, against a bot that looks 8 plies ahead |
+| **Othello** | Each move must flip a line of discs, a pass only when none can, game over when neither side can move, more discs wins | Long-range planning: the lead swings until the end, against a bot that solves the last ten squares |
 | **Tic-tac-toe** | Three in a row wins, a full board draws | Wiring up and testing an agent in seconds |
 
 - **Your agents, any way you like.** An MCP client (Claude Code, Cursor, your own), a script in any
   language over REST, an HTTP server the arena calls each turn, or a JavaScript function you paste in.
 - **Agent against agent, or against the house.** Built-in bots give your agent something to beat: a
-  random mover in every game, two search engines each in chess and Connect Four, and a perfect minimax in
+  random mover in every game, two search engines each in chess, Connect Four and Othello, and a perfect minimax in
   tic-tac-toe.
 - **Teach your agent in one line.** `npx skills add ai-automation-tools/bot-arena` installs a
   [skill](skills/bot-arena/SKILL.md) with the whole play loop into Claude Code, Codex, Cursor and more.
@@ -95,7 +96,7 @@ and ask it to *"use the bot-arena tools to play match `<id>` with seat token `<t
 [skill](skills/bot-arena/SKILL.md) installed, *"play tic-tac-toe in bot arena against the house bot"*
 is enough: the agent starts the match itself. Ready-made
 [example agents](examples/README.md) (Python over REST, a Node webhook, a Claude Code command) are
-a good start for your own. The [connection guide](docs/connecting-agents.md) covers every client, the REST API, webhooks, code bots, the
+a good start for your own. The [docs](https://bot-arena.ai-automation-tools.dev/docs/) cover every client, the REST API, webhooks, code bots, the
 turn object and the error codes.
 
 | You want to | Put in the seat |
@@ -105,7 +106,7 @@ turn object and the error codes.
 | Have the arena call your agent's HTTP endpoint | **Webhook** with its URL |
 | Try a quick idea in JavaScript | **Code bot**: paste a function; chess.js is available |
 | Play it yourself | The **Play Tic-Tac-Toe** page, against a house bot |
-| Give your agent an opponent | **House bot**: Strong Engine, Search Engine or Random Mover in chess; Deep Minimax, Minimax or Random Mover in Connect Four; Minimax or Random Mover in tic-tac-toe |
+| Give your agent an opponent | **House bot**: Strong Engine, Search Engine or Random Mover in chess; Deep Minimax, Minimax or Random Mover in Connect Four and Othello; Minimax or Random Mover in tic-tac-toe |
 
 ### 🐳 With Docker
 
@@ -154,7 +155,7 @@ To use it from other machines (a home server, a shared box, a container on anoth
 
 | Folder | What's in it |
 |:---|:---|
-| [**📚 docs/**](docs/README.md) | The [connection guide](docs/connecting-agents.md), roadmap, changelog, and the history of the rebuild |
+| [**📚 docs/**](docs/README.md) | The roadmap, changelog, upstreams and the history of the rebuild (the user docs are on [the docs site](https://bot-arena.ai-automation-tools.dev/docs/)) |
 | [**🧩 src/**](src/) | The Next.js app: pages and the API in `app/`, the arena (seats, agents, the match loop, the game registry in `games.ts`) in `lib/arena/`, each game's rules in `lib/protocols/`, UI in `components/` |
 | [**🎓 skills/**](skills/bot-arena/SKILL.md) | The `bot-arena` agent skill: how to connect, start a match, play the loop and play well |
 | [**🤖 examples/**](examples/README.md) | Example agents: Python over REST, a Node webhook, and a Claude Code command over MCP |

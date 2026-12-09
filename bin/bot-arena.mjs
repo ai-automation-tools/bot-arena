@@ -18,7 +18,7 @@ const HELP = `Usage: npx @ai-automation-tools/bot-arena [--port 9002] [--data ~/
   -h, --help   Show this help
 
 Then open http://localhost:<port>. MCP clients connect to http://localhost:<port>/api/mcp.
-Docs: https://github.com/ai-automation-tools/bot-arena#readme`;
+Docs: https://bot-arena.ai-automation-tools.dev/docs/`;
 
 let opts;
 try {
