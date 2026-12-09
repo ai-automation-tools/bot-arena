@@ -43,7 +43,7 @@ makes.
 > **Earlier.** The rebuild started from the [salvage assessment](2026-10-14-salvage-assessment.md) on
 > 2026-10-14; the old plan is in [`archive/planning.md`](archive/planning.md).
 
-## 📣 Listings: Glama and awesome-mcp-servers (in progress)
+## 📣 Listings: Glama and awesome-mcp-servers (done 2026-12-09)
 
 [awesome-mcp-servers](https://github.com/punkpeye/awesome-mcp-servers/pull/19973) now lists only servers
 that pass Glama's checks: Glama builds a Dockerfile, starts the server and asks it for its tools. Glama
@@ -58,7 +58,7 @@ the build needed a stdio mode. The routine skips this group, apart from the docs
 - [x] 🔒 Needs owner: a release after 0.2.1 (tag `v0.3.0`), so `npx @ai-automation-tools/bot-arena --stdio` works from npm and not just from a clone. Glama builds from the repo, so its build doesn't wait for this — done 2026-11-22: 0.3.0 bumped in `package.json` and `server.json`, then tagged `v0.3.0` on the merged commit; `release.yml` publishes npm, GHCR and the registry.
 - [x] `small` The README links back to the Glama listing with its score badge, which the list's maintainer asked for on 2026-11-23 to prioritise the PR — done 2026-12-02: a centred badge row under the shields; the PR description says so.
 - [x] **Docs site.** Move the user docs onto `https://bot-arena.ai-automation-tools.dev/docs/` (`bot-arena-site` repo `docs/`), per the org docs-site playbook (`org-docs/Docs/Playbooks/docs-site.md`) and the `docs-site` skill's "Move a repo's docs onto its site": convert the user guides, give the homepage a Docs link and card, delete the repo's copies and point every link at the pages, and add the *Docs site* section with its page map to `AGENTS.md`. Done when `https://bot-arena.ai-automation-tools.dev/docs/` answers 200 and lists every guide, `grep` finds no link to a deleted guide in either repo, and the PR body has its `Docs site:` line. — done 2026-12-08: `docs/connecting-agents.md` became nine pages in `bot-arena-site` `docs/` (paired site PR on `roadmap/auto-2026-12-08`), with a Docs link in the homepage nav and menu and a Docs card; the repo copy is deleted and the README, `docs/README.md`, `examples/README.md`, `docs/UPSTREAMS.md`, the Connect page and `--help` point at the pages; `AGENTS.md` has the *Docs site* section. Live check after merge
-- [ ] 🔒 Needs owner: punkpeye/awesome-mcp-servers#19973 is merged; reply there once Glama shows a grade.
+- [x] 🔒 Needs owner: punkpeye/awesome-mcp-servers#19973 is merged; reply there once Glama shows a grade — done 2026-11-22: the owner replied on the PR that the server is listed, claimed and rated B on Glama, with the score badge on the entry. The merge is the list maintainer's call; nothing is left on our side.
 
 ## 🚨 Phase 0: make it safe and honest (done 2026-10-30)
 
