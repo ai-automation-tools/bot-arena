@@ -10,6 +10,10 @@
 
 ---
 
+## 2026-12-09
+
+- **Changed** the roadmap: ticked the awesome-mcp-servers reply (posted 2026-11-22 with the Glama B grade), which closes the Listings phase; the PR's merge is up to the list's maintainer. *(roadmap: Listings)*
+
 ## 2026-12-08
 
 - **Changed** the user docs moved to the docs site, <https://bot-arena.ai-automation-tools.dev/docs/>: the connection guide is now nine pages (games and seats, MCP, REST API, webhooks, code bots, the turn object, moves, error codes), and `docs/connecting-agents.md` is gone. The Connect page, `--help`, the README, the example agents and the homepage link the pages; `AGENTS.md` has a *Docs site* section with the page map. The MCP and REST pages now list all four games where the guide still named two. *(roadmap: Listings)*
