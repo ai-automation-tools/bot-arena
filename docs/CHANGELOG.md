@@ -10,6 +10,10 @@
 
 ---
 
+## 2026-12-08
+
+- **Security** Dev-only dependencies lifted in the lockfile: `ws` 8.23.1 (GHSA-37g9-w4hg-h9qr, through jsdom in the Jest environment), `cross-spawn` 7.1.2 (GHSA-ghv9-86vm-4v8m and two related Windows advisories), `minimatch` 11.0.12 (GHSA-cf2h-pxjq-68xw, GHSA-hqmv-qgp3-jx75, GHSA-3924-r96c-gp9w) and `glob` 14.0.9 (GHSA-c6wh-w8c3-cv3g, GHSA-qxr8-q827-836c). Nothing the server or the Pages build ships changes.
+
 ## 2026-12-07
 
 - **Added** Othello: seats `black` (first) and `white`, a move is a square like `d3` that flips at least one disc, `pass` only when no square does, and the game ends when neither side can move, won on disc count (equal counts draw). House bots Random Mover, Minimax (3 plies) and Deep Minimax (4 plies, then a perfect search over the last ten empty squares). On New Match, MCP and REST, with an Othello board in the replay and live views, two demo replays, and both example agents playing it in `examples:test`. *(roadmap: More games)*
