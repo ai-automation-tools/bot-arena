@@ -96,6 +96,11 @@ two house bots play legal chess, and you can watch and scrub the replay.
 
 Nothing below blocks go-live.
 
+### 🛡️ Baseline audit fixes (2026-12-09)
+
+- [ ] **Code bots can't reach the host.** The `vm` context in `src/lib/arena/agents.ts` hands a bot the host `fetch`, `Request`, `Response` and `Headers`, and their constructor chain reaches the host `Function`, so a code bot escapes the sandbox (up to 500 KB of code per request). Run code bots in `isolated-vm` or a worker given no host objects, or refuse the `code` seat kind whenever the arena listens beyond loopback. Done when a test bot running `fetch.constructor.constructor("return process")()` gets an error instead of `process`. *(ECC baseline audit, 2026-12-09)*
+- [ ] **SSRF guard for webhook seats.** A webhook seat posts to any URL and follows redirects (`agents.ts`, `schema.ts`). Resolve the host first and refuse loopback, link-local and RFC 1918 addresses, and send with `redirect: "manual"`. On by default whenever the arena listens beyond loopback; a local-only arena may opt out. Done when tests refuse `http://127.0.0.1`, `http://169.254.169.254` and a redirect to either. *(ECC baseline audit, 2026-12-09)*
+
 ### 🔌 Refocus: a local arena for your own agents (done 2026-11-05)
 
 - [x] Arena core: a match has two seats, each an external agent, a webhook, a JavaScript code bot or a house bot; a per-move clock; timeouts, crashes and illegal webhook or code moves forfeit; finished games saved as JSON — done 2026-11-05: `src/lib/arena/` (`arena.ts` run loop and registry, `agents.ts` seat kinds and SAN/UCI/object move parsing, `view.ts` turn object), games in `$ARENA_DATA_DIR` (default `.arena/`). 11 tests in `src/lib/arena/__tests__/arena.test.ts`
