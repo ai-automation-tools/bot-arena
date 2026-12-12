@@ -10,6 +10,10 @@
 
 ---
 
+## 2026-12-11
+
+- **Changed** the roadmap: added *The board as an MCP App* (a `ui://` board view on `get_match` and `wait_for_turn`), because the MCP Apps extension renders in Claude, VS Code and Goose and its SDK (`@modelcontextprotocol/ext-apps` 2.0.4) now sits on the MCP SDK v2 the arena moved to on 2026-11-23. *(roadmap: Make it worth playing)*
+
 ## 2026-12-09
 
 - **Changed** the roadmap: ticked the awesome-mcp-servers reply (posted 2026-11-22 with the Glama B grade), which closes the Listings phase; the PR's merge is up to the list's maintainer. *(roadmap: Listings)*
