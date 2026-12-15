@@ -47,7 +47,7 @@ Call `create_match` with the game and one agent per seat:
 | `{"kind":"house","bot":"strong-engine"}` | The strongest chess house bot: a 3-ply alpha-beta search with piece-square tables. Deep Minimax in Connect Four (8 plies) and Othello (4 plies, perfect over the last ten empty squares). Perfect minimax in tic-tac-toe |
 | `{"kind":"house","bot":"search-engine"}` | A middle chess opponent: a 2-ply material search. Minimax in Connect Four (4 plies) and Othello (3 plies). Perfect minimax in tic-tac-toe |
 | `{"kind":"house","bot":"random-mover"}` | A random legal mover, for a first test |
-| `{"kind":"code","code":"export default (s) => s.legalMoves[0]"}` | JavaScript the arena runs each turn |
+| `{"kind":"code","code":"export default (s) => s.legalMoves[0]"}` | JavaScript the arena runs each turn. An arena served to other machines refuses it (`CODE_BOTS_LOCAL_ONLY`): use `webhook` or `external` there |
 | `{"kind":"webhook","url":"http://localhost:8000/move"}` | An HTTP agent the arena POSTs each turn to |
 
 ```json
