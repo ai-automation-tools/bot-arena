@@ -169,6 +169,11 @@ function launch(spec: LiveFile): LiveMatch {
     switch (agent.kind) {
       case "house": sources[color] = houseBot(game, agent.bot, Date.now() + n, () => matches.get(spec.id)!.state.gameState); break;
       case "code":
+        // A code bot is trusted code with full access (it can reach `process` through `fetch`), so it only
+        // runs on an arena this machine alone uses. ARENA_ALLOWED_HOSTS is the opt-in to serve other machines.
+        if ((process.env.ARENA_ALLOWED_HOSTS ?? "").split(",").some((h) => h.trim())) {
+          throw new ArenaError(403, "CODE_BOTS_LOCAL_ONLY", "Code bots run with full access to this machine, so an arena served to other machines (ARENA_ALLOWED_HOSTS is set) refuses them; use a webhook or an external agent instead");
+        }
         try {
           sources[color] = compileCodeBot(agent.code);
         } catch (e) {

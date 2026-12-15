@@ -112,4 +112,16 @@ describe("code bots", () => {
     const view = { fen: START, you: "white", turnTimeoutMs: 1000 } as Parameters<typeof bot>[0];
     await expect(bot(view, new AbortController().signal)).resolves.toBe("a3");
   });
+
+  it("are refused when the arena serves other machines, so a bot can't reach the host from there", () => {
+    const escape = { kind: "code" as const, code: 'export default function () { return fetch.constructor.constructor("return process")().pid; }' };
+    process.env.ARENA_ALLOWED_HOSTS = "arena.lan";
+    try {
+      expect(() => createMatch({ white: escape, black: { kind: "house", bot: "random-mover" } })).toThrow(
+        expect.objectContaining({ status: 403, code: "CODE_BOTS_LOCAL_ONLY" }),
+      );
+    } finally {
+      delete process.env.ARENA_ALLOWED_HOSTS;
+    }
+  });
 });

@@ -81,7 +81,9 @@ If a roadmap item seems to need one of these, stop and flag it in the PR body.
   arena is single-user and local; the one shared `ARENA_API_KEY` is the whole access model for people
   who expose it.
 - **Restrict what a code bot can do.** It's the user's own code on the user's machine. Keep the
-  synchronous time cap (it stops a stuck loop) and the match clock, nothing more.
+  synchronous time cap (it stops a stuck loop) and the match clock, nothing more. An arena served to
+  other machines (`ARENA_ALLOWED_HOSTS` set) refuses `code` seats outright (`CODE_BOTS_LOCAL_ONLY`,
+  2026-12-14): there a code bot would be someone else's code with full access.
 - **Weaken the localhost guard**: the `127.0.0.1` bind in the npm scripts and compose port, the Host
   and Origin checks in `src/proxy.ts`, or the access-key check. Opening it up stays an explicit
   opt-in (`ARENA_ALLOWED_HOSTS`, with `ARENA_API_KEY`).
