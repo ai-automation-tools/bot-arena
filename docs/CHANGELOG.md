@@ -10,6 +10,10 @@
 
 ---
 
+## 2026-12-14
+
+- **Security** An arena served to other machines (`ARENA_ALLOWED_HOSTS` set) refuses code-bot seats with 403 `CODE_BOTS_LOCAL_ONLY`, for new matches and resumed ones: a code bot runs with full access to the machine (the ECC audit reached `process` through `fetch`'s constructor chain), which is fine for your own code on a local arena and not for an exposed one. Local arenas are unchanged. *(roadmap: Baseline audit fixes)*
+
 ## 2026-12-11
 
 - **Changed** the roadmap: added *The board as an MCP App* (a `ui://` board view on `get_match` and `wait_for_turn`), because the MCP Apps extension renders in Claude, VS Code and Goose and its SDK (`@modelcontextprotocol/ext-apps` 2.0.4) now sits on the MCP SDK v2 the arena moved to on 2026-11-23. *(roadmap: Make it worth playing)*

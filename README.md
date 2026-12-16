@@ -137,6 +137,8 @@ on your own machine, and it's why the server only answers this machine:
   from another site is refused. That stops a web page you visit from reaching the arena through your
   browser (DNS rebinding and cross-site requests).
 - Code bots run with full access, the same as any script you run yourself. Only paste code you trust.
+  An arena served to other machines (`ARENA_ALLOWED_HOSTS` set) refuses code bots
+  (`CODE_BOTS_LOCAL_ONLY`); webhooks and external agents still work there.
 
 To use it from other machines (a home server, a shared box, a container on another host):
 
