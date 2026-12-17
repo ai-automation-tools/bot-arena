@@ -4,6 +4,7 @@ import { join } from "node:path";
 import type { BotExecutionResult, MatchState } from "../match-runner";
 import { initializeMatch, processTurn, startMatch } from "../match-state-manager";
 import { agentName, compileCodeBot, houseBot, webhookBot, type AgentSpec, type MoveSource } from "./agents";
+import { PrivateWebhookAddressError, refuseObviouslyPrivate, servesOtherMachines, webhookGuardOn } from "./webhook-guard";
 import { getGame, type GameDef, type GameId, type MoveInput, type MoveRecord } from "./games";
 import type { TurnView } from "./view";
 
@@ -171,7 +172,7 @@ function launch(spec: LiveFile): LiveMatch {
       case "code":
         // A code bot is trusted code with full access (it can reach `process` through `fetch`), so it only
         // runs on an arena this machine alone uses. ARENA_ALLOWED_HOSTS is the opt-in to serve other machines.
-        if ((process.env.ARENA_ALLOWED_HOSTS ?? "").split(",").some((h) => h.trim())) {
+        if (servesOtherMachines()) {
           throw new ArenaError(403, "CODE_BOTS_LOCAL_ONLY", "Code bots run with full access to this machine, so an arena served to other machines (ARENA_ALLOWED_HOSTS is set) refuses them; use a webhook or an external agent instead");
         }
         try {
@@ -180,7 +181,19 @@ function launch(spec: LiveFile): LiveMatch {
           throw new ArenaError(400, "BAD_BOT_CODE", `${color} code bot: ${(e as Error).message}`);
         }
         break;
-      case "webhook": sources[color] = webhookBot(agent.url); break;
+      case "webhook":
+        // The SSRF guard (on when the arena serves other machines): refuse an IP-literal or `localhost`
+        // private address now; a host name is checked against what it resolves to on every call.
+        if (webhookGuardOn()) {
+          try {
+            refuseObviouslyPrivate(new URL(agent.url));
+          } catch (e) {
+            if (e instanceof PrivateWebhookAddressError) throw new ArenaError(403, "WEBHOOK_PRIVATE_ADDRESS", `${color} webhook: ${e.message}`);
+            throw e;
+          }
+        }
+        sources[color] = webhookBot(agent.url);
+        break;
       case "external": sources[color] = null; seat.token = spec.tokens[color]; break;
     }
     seats[color] = seat;

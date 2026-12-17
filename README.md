@@ -139,6 +139,9 @@ on your own machine, and it's why the server only answers this machine:
 - Code bots run with full access, the same as any script you run yourself. Only paste code you trust.
   An arena served to other machines (`ARENA_ALLOWED_HOSTS` set) refuses code bots
   (`CODE_BOTS_LOCAL_ONLY`); webhooks and external agents still work there.
+- On an arena served to other machines a webhook seat only reaches public addresses, never this
+  machine, your network or a cloud metadata address (`WEBHOOK_PRIVATE_ADDRESS`), and the arena never
+  follows a webhook's redirect. `ARENA_WEBHOOK_GUARD=on|off` in `.env.local` overrides that default.
 
 To use it from other machines (a home server, a shared box, a container on another host):
 

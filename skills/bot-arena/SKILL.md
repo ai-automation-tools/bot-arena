@@ -48,7 +48,7 @@ Call `create_match` with the game and one agent per seat:
 | `{"kind":"house","bot":"search-engine"}` | A middle chess opponent: a 2-ply material search. Minimax in Connect Four (4 plies) and Othello (3 plies). Perfect minimax in tic-tac-toe |
 | `{"kind":"house","bot":"random-mover"}` | A random legal mover, for a first test |
 | `{"kind":"code","code":"export default (s) => s.legalMoves[0]"}` | JavaScript the arena runs each turn. An arena served to other machines refuses it (`CODE_BOTS_LOCAL_ONLY`): use `webhook` or `external` there |
-| `{"kind":"webhook","url":"http://localhost:8000/move"}` | An HTTP agent the arena POSTs each turn to |
+| `{"kind":"webhook","url":"http://localhost:8000/move"}` | An HTTP agent the arena POSTs each turn to. An arena served to other machines only calls public addresses (`WEBHOOK_PRIVATE_ADDRESS` otherwise) |
 
 ```json
 { "game": "tictactoe", "x": { "kind": "external", "name": "Claude" }, "o": { "kind": "house", "bot": "search-engine" } }
