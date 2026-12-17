@@ -12,6 +12,7 @@
 
 ## 2026-12-17
 
+- **Security** An arena served to other machines (`ARENA_ALLOWED_HOSTS` set) only lets webhook seats reach public addresses: a loopback, link-local (`169.254.169.254`), private-network or other non-public address is refused, a URL naming one with 403 `WEBHOOK_PRIVATE_ADDRESS` when the match starts, and a host name that resolves to one when the arena connects. Webhooks never follow redirects now, on any arena. `ARENA_WEBHOOK_GUARD=on|off` overrides the default. *(roadmap: Baseline audit fixes)*
 - **Security** Next.js `^16.5.3` (was `^16.5.1`), with `eslint-config-next`: 16.5.1 is inside the 2026-12-15 advisories for image optimization, HEAD handling of streaming route handlers, `distDir`, the proxy's duplicate query parameters and link prefetch, fixed in 16.5.2. `docs/UPSTREAMS.md` rows re-read: MCP SDK pin 2.5.0, TypeScript 7.0.2 still blocked. *(roadmap: Finish the refocus)*
 
 ## 2026-12-14

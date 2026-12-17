@@ -1,9 +1,13 @@
+import http from "node:http";
+import https from "node:https";
+import { Readable } from "node:stream";
 import vm from "node:vm";
 import { Worker } from "node:worker_threads";
 import { Chess } from "chess";
 import type { HouseBotId } from "../house-bots";
 import type { GameDef, MoveInput } from "./games";
 import type { TurnView } from "./view";
+import { guardedLookup, refuseObviouslyPrivate, webhookGuardOn } from "./webhook-guard";
 
 /**
  * Who sits in a seat. Bot Arena runs on your own machine against your own agents, so a code bot is
@@ -157,10 +161,58 @@ async function readCapped(res: Response): Promise<string> {
   return Buffer.concat(chunks).toString("utf8");
 }
 
-/** POSTs the turn view to the agent's URL; the reply is `{ "move": ... }`. */
-export function webhookBot(url: string): MoveSource {
+/**
+ * One POST, with no redirects followed. With `guard` on, the socket's DNS lookup refuses private addresses
+ * (`guardedLookup`), and an IP-literal host, which skips the lookup, is checked first.
+ */
+function post(url: URL, body: string, signal: AbortSignal, guard: boolean): Promise<Response> {
+  return new Promise((resolve, reject) => {
+    const client = url.protocol === "https:" ? https : url.protocol === "http:" ? http : null;
+    if (!client) return reject(new Error("Webhook URL must start with http:// or https://"));
+    if (guard) {
+      try {
+        refuseObviouslyPrivate(url);
+      } catch (e) {
+        return reject(e);
+      }
+    }
+    const req = client.request(
+      url,
+      {
+        method: "POST",
+        headers: { "content-type": "application/json", "content-length": Buffer.byteLength(body) },
+        signal,
+        ...(guard ? { lookup: guardedLookup as unknown as http.RequestOptions["lookup"], agent: false } : {}),
+      },
+      (res) => {
+        const headers = new Headers();
+        for (const [name, value] of Object.entries(res.headers)) {
+          if (value !== undefined) headers.set(name, Array.isArray(value) ? value.join(", ") : value);
+        }
+        const status = res.statusCode ?? 0;
+        const noBody = status === 204 || status === 205 || status === 304;
+        if (noBody) res.resume();
+        try {
+          resolve(new Response(noBody ? null : (Readable.toWeb(res) as ReadableStream<Uint8Array>), { status, headers }));
+        } catch {
+          res.destroy();
+          reject(new Error(`Webhook answered ${status}`));
+        }
+      },
+    );
+    req.on("error", reject);
+    req.end(body);
+  });
+}
+
+/**
+ * POSTs the turn view to the agent's URL; the reply is `{ "move": ... }`. A redirect is an error, not
+ * followed. `guard` (the SSRF guard, see `webhook-guard.ts`) defaults to the arena's setting.
+ */
+export function webhookBot(url: string, guard = webhookGuardOn()): MoveSource {
+  const target = new URL(url);
   return async (view, signal) => {
-    const res = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(view), signal });
+    const res = await post(target, JSON.stringify(view), signal, guard);
     if (!res.ok) {
       void res.body?.cancel();
       throw new Error(`Webhook answered ${res.status}`);

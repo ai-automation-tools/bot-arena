@@ -124,4 +124,17 @@ describe("code bots", () => {
       delete process.env.ARENA_ALLOWED_HOSTS;
     }
   });
+
+  it("refuses a webhook seat at a private address when the arena serves other machines", () => {
+    process.env.ARENA_ALLOWED_HOSTS = "arena.example.com";
+    try {
+      for (const url of ["http://127.0.0.1:8000/move", "http://169.254.169.254/", "http://localhost:8000/move"]) {
+        expect(() => createMatch({ game: "tictactoe", x: { kind: "webhook", url }, o: { kind: "house", bot: "random-mover" } })).toThrow(
+          expect.objectContaining({ status: 403, code: "WEBHOOK_PRIVATE_ADDRESS" }),
+        );
+      }
+    } finally {
+      delete process.env.ARENA_ALLOWED_HOSTS;
+    }
+  });
 });
