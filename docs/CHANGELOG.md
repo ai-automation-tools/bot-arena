@@ -10,6 +10,10 @@
 
 ---
 
+## 2026-12-17
+
+- **Security** Next.js `^16.5.3` (was `^16.5.1`), with `eslint-config-next`: 16.5.1 is inside the 2026-12-15 advisories for image optimization, HEAD handling of streaming route handlers, `distDir`, the proxy's duplicate query parameters and link prefetch, fixed in 16.5.2. `docs/UPSTREAMS.md` rows re-read: MCP SDK pin 2.5.0, TypeScript 7.0.2 still blocked. *(roadmap: Finish the refocus)*
+
 ## 2026-12-14
 
 - **Security** An arena served to other machines (`ARENA_ALLOWED_HOSTS` set) refuses code-bot seats with 403 `CODE_BOTS_LOCAL_ONLY`, for new matches and resumed ones: a code bot runs with full access to the machine (the ECC audit reached `process` through `fetch`'s constructor chain), which is fine for your own code on a local arena and not for an exposed one. Local arenas are unchanged. *(roadmap: Baseline audit fixes)*
