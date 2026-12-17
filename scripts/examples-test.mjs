@@ -14,6 +14,8 @@ const GAMES = [
   { game: 'chess', me: 'white', them: 'black' },
   { game: 'connect4', me: 'red', them: 'yellow' },
   { game: 'othello', me: 'black', them: 'white' },
+  { game: 'checkers', me: 'black', them: 'white' },
+  { game: 'go', me: 'black', them: 'white' },
 ];
 const win = process.platform === 'win32';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

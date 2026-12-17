@@ -67,7 +67,43 @@ function othelloMove(turn) {
   return pick(corners.length ? corners : safe.length ? safe : turn.legalMoves);
 }
 
-const MOVERS = { tictactoe: tictactoeMove, chess: chessMove, connect4: connect4Move, othello: othelloMove };
+/** Checkers: longest jump chain when captures are forced, else a promotion, else a centre-leaning advance. */
+function checkersMove(turn) {
+  const jumps = turn.legalMoves.filter((m) => m.includes("x"));
+  if (jumps.length) {
+    const most = Math.max(...jumps.map((m) => m.split("x").length));
+    return pick(jumps.filter((m) => m.split("x").length === most));
+  }
+  const crown = turn.you === "black" ? "8" : "1";
+  const promos = turn.legalMoves.filter((m) => m.endsWith(crown));
+  if (promos.length) return pick(promos);
+  const central = turn.legalMoves.filter((m) => "cdef".includes(m.split("-").at(-1)[0]));
+  return pick(central.length ? central : turn.legalMoves);
+}
+
+const GO_COLS = "abcdefghj";
+const GO_CENTRE = new Set(["e5", "c7", "g7", "c3", "g3", "d5", "f5", "e6", "e4"]);
+
+/** Go (9x9): avoid filling own single-point eyes; prefer star points and centre early, pass when only eye fills remain. */
+function goMove(turn) {
+  const board = turn.position;
+  const me = turn.you === "black" ? "B" : "W";
+  const them = me === "B" ? "W" : "B";
+  const isOwnEye = (pt) => {
+    const r = 9 - Number(pt[1]), c = GO_COLS.indexOf(pt[0]);
+    const nbs = [[-1, 0], [1, 0], [0, -1], [0, 1]].map(([dr, dc]) => [r + dr, c + dc]).filter(([rr, cc]) => rr >= 0 && rr < 9 && cc >= 0 && cc < 9);
+    if (nbs.some(([rr, cc]) => board[rr * 9 + cc] !== me)) return false;
+    const diags = [[-1, -1], [-1, 1], [1, -1], [1, 1]].map(([dr, dc]) => [r + dr, c + dc]).filter(([rr, cc]) => rr >= 0 && rr < 9 && cc >= 0 && cc < 9);
+    const enemy = diags.filter(([rr, cc]) => board[rr * 9 + cc] === them).length;
+    return nbs.length < 4 ? enemy === 0 : enemy <= 1;
+  };
+  const points = turn.legalMoves.filter((m) => m !== "pass" && !isOwnEye(m));
+  if (!points.length) return "pass";
+  const good = points.filter((m) => GO_CENTRE.has(m));
+  return pick(good.length ? good : points);
+}
+
+const MOVERS = { tictactoe: tictactoeMove, chess: chessMove, connect4: connect4Move, othello: othelloMove, checkers: checkersMove, go: goMove };
 const chooseMove = (turn) => MOVERS[turn.game](turn);
 
 const server = createServer(async (req, res) => {

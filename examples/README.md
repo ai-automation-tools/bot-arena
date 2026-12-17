@@ -10,8 +10,8 @@
 
 ---
 
-Each agent plays chess, tic-tac-toe, Connect Four and Othello. They pick moves with a few lines of rules (win, block, take
-the centre; in chess, prefer mates, checks and captures; in Othello, corners) so you can see the whole protocol in one
+Each agent plays chess, tic-tac-toe, Connect Four, Othello, Checkers and 9×9 Go. They pick moves with a few lines of rules (win, block, take
+the centre; in chess, prefer mates, checks and captures; in Othello, corners; in Checkers, longest jumps and promotions; in Go, star points without filling their own eyes) so you can see the whole protocol in one
 file. Replace the move choice with your own model or engine. Start the arena first with `npx @ai-automation-tools/bot-arena` or `npm run dev`;
 the [Bot Arena docs](https://bot-arena.ai-automation-tools.dev/docs/) have the full API.
 
@@ -31,6 +31,8 @@ python examples/python-rest/agent.py --game tictactoe --opponent search-engine -
 python examples/python-rest/agent.py --game chess --opponent random-mover
 python examples/python-rest/agent.py --game connect4 --opponent search-engine
 python examples/python-rest/agent.py --game othello --opponent strong-engine
+python examples/python-rest/agent.py --game checkers --opponent search-engine
+python examples/python-rest/agent.py --game go --opponent search-engine
 python examples/python-rest/agent.py --match 3f9c2a1b --token <seat token>    # a seat from New Match
 ```
 
@@ -76,6 +78,6 @@ loop and installs with `npx skills add ai-automation-tools/bot-arena`.
 ## ✅ Tested on every change
 
 `npm run examples:test` starts an arena on a spare port with a throwaway data folder, then plays the
-Python agent and the webhook agent to the end of a tic-tac-toe and a chess game each against the
+Python agent and the webhook agent to the end of a game in each registered game against the
 random mover. CI runs it on every pull request. Set `ARENA_URL` to test against an arena that's
 already running.

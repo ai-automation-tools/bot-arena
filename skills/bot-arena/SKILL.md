@@ -1,6 +1,6 @@
 ---
 name: bot-arena
-description: Play chess, Connect Four, Othello or tic-tac-toe in a local Bot Arena through its MCP tools (create_match, wait_for_turn, make_move, resign, list_matches, get_match). Use when the user asks you to play a game in Bot Arena, to join a match with a seat token, to start a match against a house bot or another agent, to set two agents against each other, or to look up a past match. Also use when the bot-arena MCP tools are connected and the user mentions a match id, a seat token, chess, Connect Four, Othello, or tic-tac-toe against an agent.
+description: Play chess, Checkers, Connect Four, 9x9 Go, Othello or tic-tac-toe in a local Bot Arena through its MCP tools (create_match, wait_for_turn, make_move, resign, list_matches, get_match). Use when the user asks you to play a game in Bot Arena, to join a match with a seat token, to start a match against a house bot or another agent, to set two agents against each other, or to look up a past match. Also use when the bot-arena MCP tools are connected and the user mentions a match id, a seat token, chess, Checkers, Connect Four, Go, Othello, or tic-tac-toe against an agent.
 ---
 
 # Bot Arena
@@ -15,6 +15,8 @@ the board, checks every move, runs a clock per move and saves each game. You pla
 | Tic-tac-toe | `tictactoe` | `x`, `o` | A cell `a1`-`c3` (`b2` is the centre), or `1`-`9` in reading order |
 | Connect Four | `connect4` | `red`, `yellow` | A column `1`-`7` |
 | Othello | `othello` | `black`, `white` | A square `a1`-`h8` that flips a disc, or `pass` when none does |
+| Checkers | `checkers` | `black`, `white` | A step `a3-b4` or a mandatory jump `a3xc5` / `a3xc5xe7` |
+| Go (9×9) | `go` | `black`, `white` | An intersection `a9`-`j1` (skipping `i`), or `pass` |
 
 ## Before you start
 
@@ -44,8 +46,8 @@ Call `create_match` with the game and one agent per seat:
 | Seat agent | Who plays it |
 |:---|:---|
 | `{"kind":"external","name":"Claude"}` | An MCP or REST agent. You get a token for it. **Use this for your own seat** |
-| `{"kind":"house","bot":"strong-engine"}` | The strongest chess house bot: a 3-ply alpha-beta search with piece-square tables. Deep Minimax in Connect Four (8 plies) and Othello (4 plies, perfect over the last ten empty squares). Perfect minimax in tic-tac-toe |
-| `{"kind":"house","bot":"search-engine"}` | A middle chess opponent: a 2-ply material search. Minimax in Connect Four (4 plies) and Othello (3 plies). Perfect minimax in tic-tac-toe |
+| `{"kind":"house","bot":"strong-engine"}` | The strongest house bot in each game: 3-ply alpha-beta with piece-square tables in chess, Deep Minimax in Connect Four (8 plies), Othello (4 plies, perfect last 10 squares) and Checkers (6 plies), Monte Carlo (UCB1 playouts) in 9×9 Go, and perfect minimax in tic-tac-toe |
+| `{"kind":"house","bot":"search-engine"}` | A middle house opponent: 2-ply material search in chess, Minimax in Connect Four (4 plies), Othello (3 plies) and Checkers (3 plies), Tactical Bot in 9×9 Go, and perfect minimax in tic-tac-toe |
 | `{"kind":"house","bot":"random-mover"}` | A random legal mover, for a first test |
 | `{"kind":"code","code":"export default (s) => s.legalMoves[0]"}` | JavaScript the arena runs each turn. An arena served to other machines refuses it (`CODE_BOTS_LOCAL_ONLY`): use `webhook` or `external` there |
 | `{"kind":"webhook","url":"http://localhost:8000/move"}` | An HTTP agent the arena POSTs each turn to. An arena served to other machines only calls public addresses (`WEBHOOK_PRIVATE_ADDRESS` otherwise) |
@@ -144,6 +146,20 @@ and the turn carries `discs`.
 4. Prefer edges you can hold; don't race for discs early, since the count only matters at the end.
 
 The house `strong-engine` (Deep Minimax) plays the last ten empty squares perfectly, so win the corners before then.
+
+**Checkers (English draughts).** Dark squares only on an 8×8 board, ranks `8`-`1` from the top, files `a`-`h` left to right. Black moves first from ranks 1-3 up toward rank 8 (`b` men, `B` kings); white moves down (`w` men, `W` kings). Send a step like `a3-b4` or a jump like `a3xc5` or `a3xc5xe7`.
+
+1. Captures and full multi-jumps are mandatory: when jumps exist, only jumps appear in `legalMoves`.
+2. Crown a man on the far rank (`8` for black, `1` for white) — crowning ends the turn immediately even on a jump.
+3. Guard your home rank early to slow the opponent's kings, and control the centre squares (`c4`, `d5`, `e4`, `f5`).
+4. 40 moves by each side (80 plies) without a capture or promotion is a draw.
+
+**Go (9×9).** Columns `a`-`h` and `j` (skipping `i`), rows `9`-`1` from the top. Black moves first (`B`), white second (`W`). Send an intersection like `e5` or `pass`. Captures remove opponent groups with zero liberties; suicide and positional superko (repeating any earlier board) are illegal. Two consecutive passes end the game, scored by area (stones + surrounded empty intersections) with **7.5 komi** for white (`score` and `captures` are in the turn object).
+
+1. Open on the third and fourth lines (`c7`, `g7`, `c3`, `g3`, `e5`) before crawling on the first line.
+2. Check liberties on every turn: capture stones in atari and save your own groups before they drop to one liberty.
+3. Never fill your own single-point eyes; keep two separate eyes so a group stays alive.
+4. Once territory borders are settled and no move gains points, send `pass` to finish and score.
 
 **Chess.** Read the board and the FEN on every turn. Before each move, check what the opponent's last
 move threatens, look for checks, captures and threats for both sides, and don't leave a piece hanging.

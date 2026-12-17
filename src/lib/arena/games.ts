@@ -11,6 +11,12 @@ import {
 import {
   OTHELLO_HOUSE_BOTS, createOthelloState, othelloBoardText, othelloDiscs, othelloLegalMoves, othelloProtocol, parseOthelloMove, type OthelloMove, type OthelloState,
 } from "../protocols/othello";
+import {
+  CHECKERS_HOUSE_BOTS, checkersBoardText, checkersLegalMoves, checkersPieces, checkersProtocol, createCheckersState, parseCheckersMove, type CheckersMove, type CheckersState,
+} from "../protocols/checkers";
+import {
+  GO_HOUSE_BOTS, createGoState, goBoardText, goLegalMoves, goProtocol, goScore, parseGoMove, type GoMove, type GoState,
+} from "../protocols/go";
 
 /**
  * Every game the arena can run. A game is its rules (a match-runner protocol) plus what an agent
@@ -18,7 +24,7 @@ import {
  * Adding a game is one entry here, one protocol file, and a board component for the replay.
  */
 
-/** A move as an agent may send it. Chess: SAN, UCI or { from, to, promotion }. Tic-tac-toe: "b2" or 1–9. Connect Four: "1"–"7". Othello: "d3" or "pass". */
+/** A move as an agent may send it. Chess: SAN, UCI or { from, to, promotion }. Tic-tac-toe: "b2" or 1–9. Connect Four: "1"–"7". Othello: "d3" or "pass". Checkers: "a3-b4" or "a3xc5xe7". Go: "e5" or "pass". */
 export type MoveInput = string | { from: string; to: string; promotion?: string };
 
 /** A played move as a match stores it: its notation plus the game's own fields (chess: from, to, promotion). */
@@ -32,7 +38,7 @@ export interface GameDef<S = unknown, M = unknown> {
   protocol: ProtocolDefinition<S, M>;
   rules: string;
   create(start?: string): S;
-  /** The position as one string (chess: FEN; tic-tac-toe: 9 cells, Connect Four: 42, Othello: 64, in reading order). */
+  /** The position as one string (chess: FEN; tic-tac-toe: 9 cells, Connect Four: 42, Othello & Checkers: 64, Go: 81, in reading order). */
   position(state: S): string;
   board(state: S): string;
   legalMoves(state: S): string[];
@@ -141,7 +147,47 @@ const othello: GameDef<OthelloState, OthelloMove> = {
   extraView: (s) => ({ discs: othelloDiscs(s.board) }),
 };
 
-export const GAMES = { chess, tictactoe, connect4, othello } as const;
+const checkers: GameDef<CheckersState, CheckersMove> = {
+  id: "checkers",
+  name: "Checkers",
+  seats: ["black", "white"],
+  protocol: checkersProtocol,
+  rules: 'English draughts on 8x8 (columns a-h, rows 8-1; dark squares only). Black moves first from ranks 1-3 up toward rank 8. Send "a3-b4" for a step or "a3xc5" / "a3xc5xe7" for jumps. Captures and multi-jumps are mandatory; a man reaching the back rank crowns to a king and ends its turn. No legal moves loses; 40 moves each side (80 plies) without a capture or promotion draws.',
+  create: (start) => createCheckersState(start),
+  position: (s) => s.board,
+  board: (s) => checkersBoardText(s.board),
+  legalMoves: (s) => checkersLegalMoves(s),
+  parse: (s, input) => parseCheckersMove(s, input),
+  record: (_m, san) => ({ san }),
+  houseBotName: (bot) => CHECKERS_HOUSE_BOTS[bot].name,
+  houseBot(bot, seed) {
+    const play = CHECKERS_HOUSE_BOTS[bot].create(seededRng(seed));
+    return (s, _seat, timeoutMs) => play(s, timeoutMs).notation;
+  },
+  extraView: (s) => ({ pieces: checkersPieces(s.board), quietPlies: s.quietPlies }),
+};
+
+const go: GameDef<GoState, GoMove> = {
+  id: "go",
+  name: "Go (9×9)",
+  seats: ["black", "white"],
+  protocol: goProtocol,
+  rules: 'Go on a 9x9 board (columns a-h and j, skipping i; rows 9-1 from the top). Send an intersection like "e5" or "pass". Captures remove groups with no liberties; suicide and positional superko (repeating any earlier board) are illegal. Two consecutive passes end the game; area scoring with 7.5 komi for white decides the winner. Black moves first.',
+  create: (start) => createGoState(start),
+  position: (s) => s.board,
+  board: (s) => goBoardText(s.board),
+  legalMoves: (s) => goLegalMoves(s),
+  parse: (s, input) => parseGoMove(s, input),
+  record: (_m, san) => ({ san }),
+  houseBotName: (bot) => GO_HOUSE_BOTS[bot].name,
+  houseBot(bot, seed) {
+    const play = GO_HOUSE_BOTS[bot].create(seededRng(seed));
+    return (s, _seat, timeoutMs) => play(s, timeoutMs).point;
+  },
+  extraView: (s) => ({ captures: s.captures, score: goScore(s.board) }),
+};
+
+export const GAMES = { chess, tictactoe, connect4, othello, checkers, go } as const;
 export type GameId = keyof typeof GAMES;
 export const GAME_IDS = Object.keys(GAMES) as [GameId, ...GameId[]];
 
