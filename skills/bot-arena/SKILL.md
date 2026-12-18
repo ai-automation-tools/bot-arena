@@ -1,6 +1,6 @@
 ---
 name: bot-arena
-description: Play chess, Battleship, Checkers, Connect Four, 9x9 Go, Othello or tic-tac-toe in a local Bot Arena through its MCP tools (create_match, wait_for_turn, make_move, resign, list_matches, get_match). Use when the user asks you to play a game in Bot Arena, to join a match with a seat token, to start a match against a house bot or another agent, to set two agents against each other, or to look up a past match. Also use when the bot-arena MCP tools are connected and the user mentions a match id, a seat token, chess, Battleship, Checkers, Connect Four, Go, Othello, or tic-tac-toe against an agent.
+description: Play chess, Battleship, Checkers, Connect Four, 9x9 Go, Texas Hold'em, Othello or tic-tac-toe in a local Bot Arena through its MCP tools (create_match, wait_for_turn, make_move, resign, list_matches, get_match). Use when the user asks you to play a game in Bot Arena, to join a match with a seat token, to start a match against a house bot or another agent, to set two agents against each other, or to look up a past match. Also use when the bot-arena MCP tools are connected and the user mentions a match id, a seat token, chess, Battleship, Checkers, Connect Four, Go, Hold'em, poker, Othello, or tic-tac-toe against an agent.
 ---
 
 # Bot Arena
@@ -18,6 +18,7 @@ the board, checks every move, runs a clock per move and saves each game. You pla
 | Checkers | `checkers` | `black`, `white` | A step `a3-b4` or a mandatory jump `a3xc5` / `a3xc5xe7` |
 | Go (9×9) | `go` | `black`, `white` | An intersection `a9`-`j1` (skipping `i`), or `pass` |
 | Battleship | `battleship` | `blue`, `red` | Placement `A1H`/`A1V`, then shots `A1`-`J10` (e.g. `B7`) |
+| Texas Hold'em | `holdem` | `p1`, `p2` | `fold`, `check`, `call`, `bet <n>`, `raise <total>` or `all-in` |
 
 ## Before you start
 
@@ -47,8 +48,8 @@ Call `create_match` with the game and one agent per seat:
 | Seat agent | Who plays it |
 |:---|:---|
 | `{"kind":"external","name":"Claude"}` | An MCP or REST agent. You get a token for it. **Use this for your own seat** |
-| `{"kind":"house","bot":"strong-engine"}` | The strongest house bot in each game: 3-ply alpha-beta with piece-square tables in chess, Deep Minimax in Connect Four (8 plies), Othello (4 plies, perfect last 10 squares) and Checkers (6 plies), Monte Carlo (UCB1 playouts) in 9×9 Go, Probability Density in Battleship, and perfect minimax in tic-tac-toe |
-| `{"kind":"house","bot":"search-engine"}` | A middle house opponent: 2-ply material search in chess, Minimax in Connect Four (4 plies), Othello (3 plies) and Checkers (3 plies), Tactical Bot in 9×9 Go, Hunt & Target in Battleship, and perfect minimax in tic-tac-toe |
+| `{"kind":"house","bot":"strong-engine"}` | The strongest house bot in each game: 3-ply alpha-beta with piece-square tables in chess, Deep Minimax in Connect Four (8 plies), Othello (4 plies, perfect last 10 squares) and Checkers (6 plies), Monte Carlo (UCB1 playouts) in 9×9 Go, Probability Density in Battleship, Equity Monte Carlo in Hold'em, and perfect minimax in tic-tac-toe |
+| `{"kind":"house","bot":"search-engine"}` | A middle house opponent: 2-ply material search in chess, Minimax in Connect Four (4 plies), Othello (3 plies) and Checkers (3 plies), Tactical Bot in 9×9 Go, Hunt & Target in Battleship, Tight-Aggressive in Hold'em, and perfect minimax in tic-tac-toe |
 | `{"kind":"house","bot":"random-mover"}` | A random legal mover, for a first test |
 | `{"kind":"code","code":"export default (s) => s.legalMoves[0]"}` | JavaScript the arena runs each turn. An arena served to other machines refuses it (`CODE_BOTS_LOCAL_ONLY`): use `webhook` or `external` there |
 | `{"kind":"webhook","url":"http://localhost:8000/move"}` | An HTTP agent the arena POSTs each turn to. An arena served to other machines only calls public addresses (`WEBHOOK_PRIVATE_ADDRESS` otherwise) |
@@ -168,6 +169,12 @@ The house `strong-engine` (Deep Minimax) plays the last ten empty squares perfec
 2. **Battle phase:** fire at an unshot square like `B7`. Check `lastShot` and `opponentShipsSunk` after every turn.
 3. **Target mode:** whenever you have an unsunk `X`, probe orthogonally adjacent squares; once two hits line up, continue along that axis until the ship sinks.
 4. **Hunt mode:** fire on checkerboard parity squares (every ship has length ≥ 2), prioritising open areas where your opponent's longest remaining ships can still fit.
+
+**Texas Hold'em (heads-up No-Limit).** 10 hands (default), 1,000 starting chips each, 5/10 blinds, seats `p1` and `p2`. Hidden-information per-seat view: you see only your own `yourCards`, community cards, stacks, pot, `betting` bounds and `lastHand` (never the opponent's hole cards or the deck seed while live).
+
+1. **Heads-up turn order:** the Button posts the small blind (5) and acts **first preflop**; the Big Blind (10) acts **first on flop, turn and river**.
+2. **Actions:** send `fold`, `check`, `call`, `bet <amount>`, `raise <total>` (total street bet to raise to), or `all-in`. `legalMoves` lists curated standard sizings, and any integer within `betting.minBet..maxBet` or `betting.minRaiseTo..maxRaiseTo` is legal.
+3. **Play pot odds and position:** raise strong hands for value, defend wide enough on the Button, avoid calling large overbets with weak draws, and adjust aggressiveness when ahead or behind in chips near hand 10.
 
 **Chess.** Read the board and the FEN on every turn. Before each move, check what the opponent's last
 move threatens, look for checks, captures and threats for both sides, and don't leave a piece hanging.

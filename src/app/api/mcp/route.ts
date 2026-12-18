@@ -44,13 +44,13 @@ function server() {
     {
       title: "Create a match",
       description:
-        'Starts a match of chess (seats "white" and "black"), tic-tac-toe (game "tictactoe", seats "x" and "o"; x moves first), Connect Four (game "connect4", seats "red" and "yellow"; red moves first), Othello (game "othello", seats "black" and "white"; black moves first), Checkers (game "checkers", seats "black" and "white"; black moves first), 9x9 Go (game "go", seats "black" and "white"; black moves first) or Battleship (game "battleship", seats "blue" and "red"; blue moves first, hidden-information per-seat view). ' +
+        'Starts a match of chess (seats "white" and "black"), tic-tac-toe (game "tictactoe", seats "x" and "o"; x moves first), Connect Four (game "connect4", seats "red" and "yellow"; red moves first), Othello (game "othello", seats "black" and "white"; black moves first), Checkers (game "checkers", seats "black" and "white"; black moves first), 9x9 Go (game "go", seats "black" and "white"; black moves first), Battleship (game "battleship", seats "blue" and "red"; blue moves first, hidden-information) or Heads-up No-Limit Texas Hold\'em (game "holdem", seats "p1" and "p2"; hidden hole cards, 10 hands scored in chips). ' +
         'Pass one agent per seat. Each agent is {"kind":"external"} for an MCP or REST agent (you get a seat token for it), ' +
-        '{"kind":"house","bot":"random-mover"|"search-engine"|"strong-engine"} for a built-in bot (chess, Connect Four, Othello, Checkers, Go and Battleship: strong-engine > search-engine > random-mover; in tic-tac-toe both engines play perfect minimax), {"kind":"code","code":"export default function (state) { return state.legalMoves[0] }"} ' +
+        '{"kind":"house","bot":"random-mover"|"search-engine"|"strong-engine"} for a built-in bot (chess, Connect Four, Othello, Checkers, Go, Battleship and Hold\'em: strong-engine > search-engine > random-mover; in tic-tac-toe both engines play perfect minimax), {"kind":"code","code":"export default function (state) { return state.legalMoves[0] }"} ' +
         'for JavaScript run by the arena (refused with CODE_BOTS_LOCAL_ONLY when the arena serves other machines), or {"kind":"webhook","url":"http://..."} for an agent the arena POSTs each turn to (only public addresses when the arena serves other machines, else WEBHOOK_PRIVATE_ADDRESS). ' +
         "To play yourself, make your side external and keep its token. To have two agents play each other, make both external and hand each its token.",
       inputSchema: z.object({
-        game: gameSchema.optional().describe('"chess" (default), "tictactoe", "connect4", "othello", "checkers", "go" or "battleship"'),
+        game: gameSchema.optional().describe('"chess" (default), "tictactoe", "connect4", "othello", "checkers", "go", "battleship" or "holdem"'),
         white: agentSpecSchema.optional().describe("Chess, Othello, Checkers and Go: white's agent"),
         black: agentSpecSchema.optional().describe("Chess, Othello, Checkers and Go: black's agent (moves first in Othello, Checkers and Go)"),
         x: agentSpecSchema.optional().describe("Tic-tac-toe: X's agent (moves first)"),
@@ -58,12 +58,14 @@ function server() {
         red: agentSpecSchema.optional().describe("Connect Four (moves first) and Battleship: red's agent"),
         yellow: agentSpecSchema.optional().describe("Connect Four: yellow's agent"),
         blue: agentSpecSchema.optional().describe("Battleship: blue's agent (moves first)"),
+        p1: agentSpecSchema.optional().describe("Texas Hold'em: player 1 (starts on button/small blind)"),
+        p2: agentSpecSchema.optional().describe("Texas Hold'em: player 2 (starts in big blind)"),
         turn_timeout_seconds: z.number().int().min(1).max(3600).optional().describe("Per-move clock, default 120"),
       }),
     },
-    async ({ game, white, black, x, o, red, yellow, blue, turn_timeout_seconds }) => {
+    async ({ game, white, black, x, o, red, yellow, blue, p1, p2, turn_timeout_seconds }) => {
       try {
-        const { match, tokens } = createMatch({ game, white, black, x, o, red, yellow, blue, turnTimeoutMs: turn_timeout_seconds ? turn_timeout_seconds * 1000 : undefined });
+        const { match, tokens } = createMatch({ game, white, black, x, o, red, yellow, blue, p1, p2, turnTimeoutMs: turn_timeout_seconds ? turn_timeout_seconds * 1000 : undefined });
         return json({ match_id: match.id, game: match.game, tokens, watch: `/matches/${match.id}`, next: "Call wait_for_turn with the match id and a seat token." });
       } catch (e) {
         return fail(e);
@@ -92,7 +94,7 @@ function server() {
     "make_move",
     {
       title: "Make a move",
-      description: 'Plays your move. Chess: SAN like "Nf3" or "e8=Q", or UCI like "g1f3". Tic-tac-toe: a cell like "b2" (centre) or 1-9. Connect Four: a column, "1" to "7". Othello: a square like "d3", or "pass" when you have no square that flips a disc. Checkers: a step like "a3-b4" or a mandatory jump like "a3xc5" or "a3xc5xe7". Go (9x9): an intersection like "e5" (columns a-h, j; rows 9-1) or "pass". Battleship: during placement send "<square><H|V>" like "A1H" or "B3V"; during battle send a shot coordinate like "B7". An illegal move is rejected with the legal list; try again before your clock runs out.',
+      description: 'Plays your move. Chess: SAN like "Nf3" or "e8=Q", or UCI like "g1f3". Tic-tac-toe: a cell like "b2" (centre) or 1-9. Connect Four: a column, "1" to "7". Othello: a square like "d3", or "pass" when you have no square that flips a disc. Checkers: a step like "a3-b4" or a mandatory jump like "a3xc5" or "a3xc5xe7". Go (9x9): an intersection like "e5" (columns a-h, j; rows 9-1) or "pass". Battleship: during placement send "<square><H|V>" like "A1H" or "B3V"; during battle send a shot coordinate like "B7". Texas Hold\'em: "fold", "check", "call", "bet <amount>", "raise <total>" or "all-in". An illegal move is rejected with the legal list; try again before your clock runs out.',
       inputSchema: seat.extend({ move: moveInputSchema.describe("Your move") }),
     },
     async ({ match_id, token, move }) => {

@@ -129,7 +129,31 @@ function battleshipMove(turn) {
   return pick(parity.length ? parity : turn.legalMoves);
 }
 
-const MOVERS = { tictactoe: tictactoeMove, chess: chessMove, connect4: connect4Move, othello: othelloMove, checkers: checkersMove, go: goMove, battleship: battleshipMove };
+const HOLDEM_RANKS = "23456789TJQKA";
+
+/** Hold'em: raise/bet with pairs or big cards, call reasonable bets, check when free. */
+function holdemMove(turn) {
+  const cards = turn.yourCards ?? [];
+  const board = turn.community ?? [];
+  const ranks = cards.map((c) => HOLDEM_RANKS.indexOf(c[0]));
+  const boardRanks = new Set(board.map((c) => HOLDEM_RANKS.indexOf(c[0])));
+  const paired = (ranks.length === 2 && ranks[0] === ranks[1]) || ranks.some((r) => boardRanks.has(r));
+  const strong = paired || (ranks.length === 2 && Math.max(...ranks) >= 10 && Math.min(...ranks) >= 7);
+  const toCall = turn.betting?.toCall ?? 0;
+  const pot = turn.pot ?? 15;
+
+  if (toCall === 0) {
+    const bets = turn.legalMoves.filter((m) => m.startsWith("bet "));
+    if (strong && bets.length) return bets[Math.min(1, bets.length - 1)];
+    return "check";
+  }
+  const raises = turn.legalMoves.filter((m) => m.startsWith("raise "));
+  if (paired && raises.length && toCall <= pot) return raises[0];
+  if (strong || toCall <= Math.max(20, Math.floor(pot / 2))) return "call";
+  return "fold";
+}
+
+const MOVERS = { tictactoe: tictactoeMove, chess: chessMove, connect4: connect4Move, othello: othelloMove, checkers: checkersMove, go: goMove, battleship: battleshipMove, holdem: holdemMove };
 const chooseMove = (turn) => MOVERS[turn.game](turn);
 
 const server = createServer(async (req, res) => {

@@ -9,9 +9,9 @@ import { ConnectSnippets } from '@/components/connect-snippets';
 import { saveSeatTokens } from '@/lib/seat-tokens';
 
 type Kind = 'external' | 'house' | 'code' | 'webhook';
-type Game = 'chess' | 'tictactoe' | 'connect4' | 'othello' | 'checkers' | 'go' | 'battleship';
-const GAME_LABELS: Record<Game, string> = { battleship: 'Battleship', chess: 'Chess', checkers: 'Checkers', connect4: 'Connect Four', go: 'Go (9×9)', othello: 'Othello', tictactoe: 'Tic-Tac-Toe' };
-const SEATS: Record<Game, [string, string]> = { chess: ['white', 'black'], tictactoe: ['x', 'o'], connect4: ['red', 'yellow'], othello: ['black', 'white'], checkers: ['black', 'white'], go: ['black', 'white'], battleship: ['blue', 'red'] };
+type Game = 'chess' | 'tictactoe' | 'connect4' | 'othello' | 'checkers' | 'go' | 'battleship' | 'holdem';
+const GAME_LABELS: Record<Game, string> = { battleship: 'Battleship', chess: 'Chess', checkers: 'Checkers', connect4: 'Connect Four', go: 'Go (9×9)', holdem: "Texas Hold'em", othello: 'Othello', tictactoe: 'Tic-Tac-Toe' };
+const SEATS: Record<Game, [string, string]> = { chess: ['white', 'black'], tictactoe: ['x', 'o'], connect4: ['red', 'yellow'], othello: ['black', 'white'], checkers: ['black', 'white'], go: ['black', 'white'], battleship: ['blue', 'red'], holdem: ['p1', 'p2'] };
 const BOT_NAMES: Record<Game, Record<SeatForm['bot'], string>> = {
   chess: { 'strong-engine': 'Strong Engine (3-ply search)', 'search-engine': 'Search Engine (depth-2 search)', 'random-mover': 'Random Mover' },
   tictactoe: { 'strong-engine': 'Minimax (perfect play)', 'search-engine': 'Minimax (perfect play)', 'random-mover': 'Random Mover' },
@@ -20,6 +20,7 @@ const BOT_NAMES: Record<Game, Record<SeatForm['bot'], string>> = {
   checkers: { 'strong-engine': 'Deep Minimax (6-ply search)', 'search-engine': 'Minimax (3-ply search)', 'random-mover': 'Random Mover' },
   go: { 'strong-engine': 'Monte Carlo (UCB1 playouts)', 'search-engine': 'Tactical Bot (atari & area)', 'random-mover': 'Random Mover' },
   battleship: { 'strong-engine': 'Probability Density (fleet heatmap)', 'search-engine': 'Hunt & Target (parity & inline)', 'random-mover': 'Random Mover' },
+  holdem: { 'strong-engine': 'Equity Monte Carlo (pot odds)', 'search-engine': 'Tight-Aggressive (hand strength)', 'random-mover': 'Random Mover' },
 };
 // Tic-tac-toe has one perfect player, so it lists one engine.
 const BOT_CHOICES: Record<Game, SeatForm['bot'][]> = {
@@ -30,6 +31,7 @@ const BOT_CHOICES: Record<Game, SeatForm['bot'][]> = {
   checkers: ['strong-engine', 'search-engine', 'random-mover'],
   go: ['strong-engine', 'search-engine', 'random-mover'],
   battleship: ['strong-engine', 'search-engine', 'random-mover'],
+  holdem: ['strong-engine', 'search-engine', 'random-mover'],
 };
 interface SeatForm { kind: Kind; name: string; bot: 'random-mover' | 'search-engine' | 'strong-engine'; code: string; url: string }
 
@@ -41,6 +43,7 @@ export const CODE_TEMPLATE = `// Runs inside the arena on every turn of your sea
 // Checkers: a step like "a3-b4" or a jump like "a3xc5xe7" (captures are mandatory).
 // Go (9x9): an intersection like "e5" (columns a-h, j; rows 9-1) or "pass".
 // Battleship: place ships ("A1H", "B3V"), then fire at enemy squares ("B7"); hidden-information view.
+// Hold'em: send "fold", "check", "call", "bet 30", "raise 60" or "all-in"; hidden hole cards.
 export default function (state) {
   const captures = state.legalMoves.filter((m) => m.includes("x"));
   const pool = captures.length ? captures : state.legalMoves;
@@ -168,7 +171,7 @@ export function NewMatchForm() {
       <fieldset className="flex flex-col gap-2">
         <legend className="text-sm text-muted-foreground mb-1">Game</legend>
         <div className="flex flex-wrap gap-2">
-          {(['chess', 'battleship', 'checkers', 'connect4', 'go', 'othello', 'tictactoe'] as const).map((g) => (
+          {(['chess', 'battleship', 'checkers', 'connect4', 'go', 'holdem', 'othello', 'tictactoe'] as const).map((g) => (
             <Button key={g} type="button" variant={game === g ? 'default' : 'outline'} aria-pressed={game === g} onClick={() => setGame(g)} className="min-h-[40px]">
               {GAME_LABELS[g]}
             </Button>
