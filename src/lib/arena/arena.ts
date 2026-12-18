@@ -21,7 +21,7 @@ export const DEFAULT_TURN_TIMEOUT_MS = 120_000; // LLM agents think slowly
 const MAX_PLIES = 600;
 
 export interface Seat {
-  /** "white"/"black" in chess, "x"/"o" in tic-tac-toe, "red"/"yellow" in Connect Four, "black"/"white" in Othello, Checkers and Go. */
+  /** "white"/"black" in chess, "x"/"o" in tic-tac-toe, "red"/"yellow" in Connect Four, "black"/"white" in Othello, Checkers and Go, "blue"/"red" in Battleship. */
   color: string;
   name: string;
   kind: AgentSpec["kind"];
@@ -110,7 +110,7 @@ interface LiveFile {
   moves: string[];
 }
 
-/** One agent per seat, keyed by seat id: `white`/`black` for chess, `x`/`o` for tic-tac-toe, `red`/`yellow` for Connect Four, `black`/`white` for Othello, Checkers and Go. */
+/** One agent per seat, keyed by seat id: `white`/`black` for chess, `x`/`o` for tic-tac-toe, `red`/`yellow` for Connect Four, `black`/`white` for Othello, Checkers and Go, `blue`/`red` for Battleship. */
 export interface CreateMatchInput {
   game?: GameId;
   white?: AgentSpec;
@@ -119,6 +119,7 @@ export interface CreateMatchInput {
   o?: AgentSpec;
   red?: AgentSpec;
   yellow?: AgentSpec;
+  blue?: AgentSpec;
   turnTimeoutMs?: number;
   /** A start position: a FEN for chess, 9 cells for tic-tac-toe, 42 for Connect Four, 64 for Othello/Checkers, 81 for Go (top row first, first mover to play). */
   startPosition?: string;
@@ -131,7 +132,7 @@ export function createMatch(input: CreateMatchInput): { match: MatchSummary; tok
   const agents: Record<string, AgentSpec> = {};
   const tokens: Record<string, string> = {};
   for (const color of game.seats) {
-    const agent = input[color as "white" | "black" | "x" | "o" | "red" | "yellow"];
+    const agent = input[color as "white" | "black" | "x" | "o" | "red" | "yellow" | "blue"];
     if (!agent) throw new ArenaError(400, "MISSING_SEAT", `${game.name} needs an agent for ${game.seats.join(" and ")}; ${color} is missing`);
     agents[color] = agent;
     if (agent.kind === "external") tokens[color] = randomUUID();
@@ -389,7 +390,10 @@ function view(m: LiveMatch, you: string): TurnView {
   const { gameState } = m.state;
   const finished = m.state.status !== "in-progress";
   const yourTurn = !finished && toMove(m) === you;
-  const moves = history(m);
+  // Pass `you` while the match is in progress so hidden-information games filter out secret opponent state;
+  // once finished, omit the seat so both sides see the full final board.
+  const seat = finished ? undefined : you;
+  const moves = seat && m.game.visibleHistory ? m.game.visibleHistory(gameState, seat) : history(m);
   return {
     matchId: m.id,
     game: m.game.id as GameId,
@@ -397,9 +401,9 @@ function view(m: LiveMatch, you: string): TurnView {
     status: finished ? "finished" : yourTurn ? "your-turn" : "waiting",
     you,
     toMove: toMove(m),
-    position: m.game.position(gameState),
-    ...m.game.extraView?.(gameState),
-    board: m.game.board(gameState),
+    position: m.game.position(gameState, seat),
+    ...m.game.extraView?.(gameState, seat),
+    board: m.game.board(gameState, seat),
     legalMoves: yourTurn ? m.game.legalMoves(gameState) : [],
     moveHistory: moves,
     lastMove: moves.at(-1) ?? null,

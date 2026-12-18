@@ -103,7 +103,33 @@ function goMove(turn) {
   return pick(good.length ? good : points);
 }
 
-const MOVERS = { tictactoe: tictactoeMove, chess: chessMove, connect4: connect4Move, othello: othelloMove, checkers: checkersMove, go: goMove };
+const BS_COLS = "ABCDEFGHIJ";
+
+/** Battleship: random legal placement; in battle, target squares next to unsunk hits, else checkerboard parity. */
+function battleshipMove(turn) {
+  if (turn.phase === "placement") return pick(turn.legalMoves);
+  const target = turn.position.split("/")[1];
+  const sunk = new Set((turn.opponentShipsSunk ?? []).flatMap((s) => s.cells));
+  const legalSet = new Set(turn.legalMoves);
+  const adj = [];
+  for (let i = 0; i < target.length; i++) {
+    if (target[i] !== "X") continue;
+    const r = Math.floor(i / 10), c = i % 10;
+    if (sunk.has(`${BS_COLS[c]}${r + 1}`)) continue;
+    for (const [dr, dc] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+      const rr = r + dr, cc = c + dc;
+      if (rr >= 0 && rr < 10 && cc >= 0 && cc < 10) {
+        const sq = `${BS_COLS[cc]}${rr + 1}`;
+        if (legalSet.has(sq)) adj.push(sq);
+      }
+    }
+  }
+  if (adj.length) return pick(adj);
+  const parity = turn.legalMoves.filter((sq) => ((Number(sq.slice(1)) - 1 + BS_COLS.indexOf(sq[0])) & 1) === 0);
+  return pick(parity.length ? parity : turn.legalMoves);
+}
+
+const MOVERS = { tictactoe: tictactoeMove, chess: chessMove, connect4: connect4Move, othello: othelloMove, checkers: checkersMove, go: goMove, battleship: battleshipMove };
 const chooseMove = (turn) => MOVERS[turn.game](turn);
 
 const server = createServer(async (req, res) => {

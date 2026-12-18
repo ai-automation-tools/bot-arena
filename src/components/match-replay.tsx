@@ -9,6 +9,7 @@ import { C4Board } from '@/components/c4-board';
 import { OthelloBoard } from '@/components/othello-board';
 import { CheckersBoard } from '@/components/checkers-board';
 import { GoBoard } from '@/components/go-board';
+import { BattleshipBoard } from '@/components/battleship-board';
 import { replayPositions, resultText as describeResult, type ReplayMatch } from '@/lib/replay';
 
 type PlaybackSpeed = 0.5 | 1 | 2 | 4;
@@ -95,6 +96,8 @@ export function MatchReplay({ match }: { match: ReplayMatch }) {
             <CheckersBoard board={positions[ply]} highlight={lastMove?.san} />
           ) : match.game === 'go' ? (
             <GoBoard board={positions[ply]} highlight={lastMove?.san} />
+          ) : match.game === 'battleship' ? (
+            <BattleshipBoard board={positions[ply]} ply={ply} highlight={lastMove?.san} />
           ) : match.game === 'connect4' ? (
             // The disc that just landed: the one cell that differs from the previous position.
             <C4Board board={positions[ply]} highlight={ply > 0 ? [...positions[ply]].findIndex((c, i) => c !== positions[ply - 1][i]) : undefined} />
