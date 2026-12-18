@@ -41,6 +41,24 @@ describe('NewMatchForm', () => {
     expect(body).toMatchObject({ game: 'connect4', red: { kind: 'external' }, yellow: { kind: 'house', bot: 'search-engine' } });
   });
 
+  it('starts Checkers and 9x9 Go with black and white seats and their house bots', async () => {
+    fetchMock.mockReturnValue(json(201, { match: { id: 'm3' }, tokens: { black: 'tok-black' } }));
+    const { unmount } = render(<NewMatchForm />);
+    fireEvent.click(screen.getByRole('button', { name: 'Checkers' }));
+    expect(screen.getByRole('option', { name: 'Deep Minimax (6-ply search)' })).toBeInTheDocument();
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Start match' })));
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toMatchObject({ game: 'checkers', black: { kind: 'external' }, white: { kind: 'house', bot: 'search-engine' } });
+    unmount();
+
+    fetchMock.mockClear();
+    fetchMock.mockReturnValue(json(201, { match: { id: 'm4' }, tokens: { black: 'tok-black' } }));
+    render(<NewMatchForm />);
+    fireEvent.click(screen.getByRole('button', { name: 'Go (9×9)' }));
+    expect(screen.getByRole('option', { name: 'Monte Carlo (UCB1 playouts)' })).toBeInTheDocument();
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Start match' })));
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toMatchObject({ game: 'go', black: { kind: 'external' }, white: { kind: 'house', bot: 'search-engine' } });
+  });
+
   it('lets the clock field be cleared and retyped', async () => {
     fetchMock.mockReturnValue(json(201, { match: { id: 'm2' }, tokens: {} }));
     render(<NewMatchForm />);

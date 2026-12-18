@@ -6,6 +6,8 @@ import { MatchReplay } from '../match-replay';
 import { DEMO_REPLAYS, replayPositions } from '@/lib/demo-replay';
 import { c4Winner } from '@/lib/protocols/connect4';
 import { othelloOver } from '@/lib/protocols/othello';
+import { checkersPieces } from '@/lib/protocols/checkers';
+import { goScore } from '@/lib/protocols/go';
 
 // The real board draws through DnD and ResizeObserver; the test only needs the position it was given.
 jest.mock('react-chessboard', () => ({
@@ -58,6 +60,43 @@ describe('Othello demo replays', () => {
     act(() => jest.advanceTimersByTime(1000)); // one ply at 1x: black plays and flips one disc
     const board = screen.getByRole('img', { name: /Othello board: 4 black and 1 white discs/ });
     expect(board.querySelectorAll('.ring-2')).toHaveLength(1);
+    jest.useRealTimers();
+  });
+});
+
+describe('Checkers demo replays', () => {
+  const games = DEMO_REPLAYS.filter((m) => m.game === 'checkers');
+  it.each(games.map((m) => [m.id, m] as const))('%s replays to the stored result', (_, m) => {
+    const all = replayPositions(m);
+    expect(all).toHaveLength(m.moves.length + 1);
+    const pieces = checkersPieces(all.at(-1)!);
+    if (m.result?.winner) expect(pieces[m.result.winner as 'black' | 'white']).toBeGreaterThan(0);
+  });
+  it('draws the board with the last move marked', () => {
+    jest.useFakeTimers();
+    render(<MatchReplay match={games[0]} />);
+    act(() => jest.advanceTimersByTime(1000));
+    const board = screen.getByRole('img', { name: /Checkers board: 12 black .* and 12 white/ });
+    expect(board.querySelectorAll('.ring-2')).toHaveLength(1);
+    jest.useRealTimers();
+  });
+});
+
+describe('Go demo replays', () => {
+  const games = DEMO_REPLAYS.filter((m) => m.game === 'go');
+  it.each(games.map((m) => [m.id, m] as const))('%s replays to two passes with the stored winner ahead', (_, m) => {
+    const all = replayPositions(m);
+    expect(all).toHaveLength(m.moves.length + 1);
+    expect(m.moves.slice(-2).map((mv) => mv.san)).toEqual(['pass', 'pass']);
+    const sc = goScore(all.at(-1)!);
+    expect(m.result?.winner).toBe(sc.black > sc.white ? 'black' : 'white');
+  });
+  it('draws the 9x9 board with the last stone marked', () => {
+    jest.useFakeTimers();
+    render(<MatchReplay match={games[0]} />);
+    act(() => jest.advanceTimersByTime(1000));
+    expect(screen.getByRole('img', { name: /9 by 9 Go board: 1 black and 0 white stones/ })).toBeInTheDocument();
+    expect(screen.getByTestId('last-move-marker')).toBeInTheDocument();
     jest.useRealTimers();
   });
 });

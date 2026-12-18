@@ -21,7 +21,7 @@ export const DEFAULT_TURN_TIMEOUT_MS = 120_000; // LLM agents think slowly
 const MAX_PLIES = 600;
 
 export interface Seat {
-  /** "white"/"black" in chess, "x"/"o" in tic-tac-toe, "red"/"yellow" in Connect Four, "black"/"white" in Othello. */
+  /** "white"/"black" in chess, "x"/"o" in tic-tac-toe, "red"/"yellow" in Connect Four, "black"/"white" in Othello, Checkers and Go. */
   color: string;
   name: string;
   kind: AgentSpec["kind"];
@@ -110,7 +110,7 @@ interface LiveFile {
   moves: string[];
 }
 
-/** One agent per seat, keyed by seat id: `white`/`black` for chess, `x`/`o` for tic-tac-toe, `red`/`yellow` for Connect Four, `black`/`white` for Othello. */
+/** One agent per seat, keyed by seat id: `white`/`black` for chess, `x`/`o` for tic-tac-toe, `red`/`yellow` for Connect Four, `black`/`white` for Othello, Checkers and Go. */
 export interface CreateMatchInput {
   game?: GameId;
   white?: AgentSpec;
@@ -120,7 +120,7 @@ export interface CreateMatchInput {
   red?: AgentSpec;
   yellow?: AgentSpec;
   turnTimeoutMs?: number;
-  /** A start position: a FEN for chess, 9 cells for tic-tac-toe, 42 for Connect Four, 64 for Othello (top row first, black to move). */
+  /** A start position: a FEN for chess, 9 cells for tic-tac-toe, 42 for Connect Four, 64 for Othello/Checkers, 81 for Go (top row first, first mover to play). */
   startPosition?: string;
 }
 

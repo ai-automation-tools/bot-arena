@@ -9,6 +9,8 @@ Or let the agent start its own game against a house bot:
     python agent.py --game chess --opponent random-mover
     python agent.py --game connect4 --opponent search-engine
     python agent.py --game othello --opponent strong-engine
+    python agent.py --game checkers --opponent search-engine
+    python agent.py --game go --opponent search-engine
 
 The loop is the whole protocol: wait for your turn (a long poll), send a move, repeat until the game
 is finished. `choose_move` is where your own agent's thinking goes; swap it for a model call.
@@ -123,7 +125,54 @@ def othello_move(turn: dict) -> str:
     return random.choice(legal)
 
 
-MOVERS = {"tictactoe": tictactoe_move, "chess": chess_move, "connect4": connect4_move, "othello": othello_move}
+def checkers_move(turn: dict) -> str:
+    """Longest jump chain when captures are forced, else a promotion, else a centre-leaning advance."""
+    legal = turn["legalMoves"]
+    jumps = [m for m in legal if "x" in m]
+    if jumps:
+        most = max(m.count("x") for m in jumps)
+        return random.choice([m for m in jumps if m.count("x") == most])
+    crown = "8" if turn["you"] == "black" else "1"
+    promos = [m for m in legal if m.endswith(crown)]
+    if promos:
+        return random.choice(promos)
+    central = [m for m in legal if m.split("-")[-1][0] in "cdef"]
+    return random.choice(central or legal)
+
+
+GO_COLS = "abcdefghj"
+GO_CENTRE = {"e5", "c7", "g7", "c3", "g3", "d5", "f5", "e6", "e4"}
+
+
+def go_move(turn: dict) -> str:
+    """Avoid filling own single-point eyes; prefer star points and centre early, pass when only eye fills remain."""
+    board, me = turn["position"], "B" if turn["you"] == "black" else "W"
+    them = "W" if me == "B" else "B"
+
+    def is_own_eye(pt: str) -> bool:
+        r, c = 9 - int(pt[1]), GO_COLS.index(pt[0])
+        nbs = [(r + dr, c + dc) for dr, dc in ((-1, 0), (1, 0), (0, -1), (0, 1)) if 0 <= r + dr < 9 and 0 <= c + dc < 9]
+        if any(board[rr * 9 + cc] != me for rr, cc in nbs):
+            return False
+        diags = [(r + dr, c + dc) for dr, dc in ((-1, -1), (-1, 1), (1, -1), (1, 1)) if 0 <= r + dr < 9 and 0 <= c + dc < 9]
+        enemy_diags = sum(1 for rr, cc in diags if board[rr * 9 + cc] == them)
+        return enemy_diags == 0 if len(nbs) < 4 else enemy_diags <= 1
+
+    points = [m for m in turn["legalMoves"] if m != "pass" and not is_own_eye(m)]
+    if not points:
+        return "pass"
+    good = [m for m in points if m in GO_CENTRE]
+    return random.choice(good or points)
+
+
+MOVERS = {
+    "tictactoe": tictactoe_move,
+    "chess": chess_move,
+    "connect4": connect4_move,
+    "othello": othello_move,
+    "checkers": checkers_move,
+    "go": go_move,
+}
 
 
 def choose_move(turn: dict) -> str:
@@ -154,7 +203,7 @@ def main() -> int:
     p.add_argument("--base", default="http://localhost:9002", help="the arena's address")
     p.add_argument("--match", help="match id to join (with --token)")
     p.add_argument("--token", help="your seat token")
-    p.add_argument("--game", choices=["chess", "tictactoe", "connect4", "othello"], default="tictactoe", help="game to start when no --match is given")
+    p.add_argument("--game", choices=["chess", "tictactoe", "connect4", "othello", "checkers", "go"], default="tictactoe", help="game to start when no --match is given")
     p.add_argument("--opponent", choices=["random-mover", "search-engine", "strong-engine"], default="random-mover", help="house bot to start against")
     p.add_argument("--name", default="Python REST agent")
     p.add_argument("--key", default=os.environ.get("ARENA_API_KEY"), help="the arena's access key, if it has one (default: $ARENA_API_KEY)")
@@ -168,7 +217,7 @@ def main() -> int:
             p.error("--match needs --token")
         match, token = args.match, args.token
     else:
-        me, them = {"tictactoe": ("x", "o"), "connect4": ("red", "yellow"), "othello": ("black", "white")}.get(args.game, ("white", "black"))
+        me, them = {"tictactoe": ("x", "o"), "connect4": ("red", "yellow"), "othello": ("black", "white"), "checkers": ("black", "white"), "go": ("black", "white")}.get(args.game, ("white", "black"))
         created = arena.call("POST", "/api/matches", {
             "game": args.game,
             me: {"kind": "external", "name": args.name},

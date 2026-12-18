@@ -9,17 +9,26 @@ import { ConnectSnippets } from '@/components/connect-snippets';
 import { saveSeatTokens } from '@/lib/seat-tokens';
 
 type Kind = 'external' | 'house' | 'code' | 'webhook';
-type Game = 'chess' | 'tictactoe' | 'connect4' | 'othello';
-const GAME_LABELS: Record<Game, string> = { chess: 'Chess', connect4: 'Connect Four', othello: 'Othello', tictactoe: 'Tic-Tac-Toe' };
-const SEATS: Record<Game, [string, string]> = { chess: ['white', 'black'], tictactoe: ['x', 'o'], connect4: ['red', 'yellow'], othello: ['black', 'white'] };
+type Game = 'chess' | 'tictactoe' | 'connect4' | 'othello' | 'checkers' | 'go';
+const GAME_LABELS: Record<Game, string> = { chess: 'Chess', checkers: 'Checkers', connect4: 'Connect Four', go: 'Go (9×9)', othello: 'Othello', tictactoe: 'Tic-Tac-Toe' };
+const SEATS: Record<Game, [string, string]> = { chess: ['white', 'black'], tictactoe: ['x', 'o'], connect4: ['red', 'yellow'], othello: ['black', 'white'], checkers: ['black', 'white'], go: ['black', 'white'] };
 const BOT_NAMES: Record<Game, Record<SeatForm['bot'], string>> = {
   chess: { 'strong-engine': 'Strong Engine (3-ply search)', 'search-engine': 'Search Engine (depth-2 search)', 'random-mover': 'Random Mover' },
   tictactoe: { 'strong-engine': 'Minimax (perfect play)', 'search-engine': 'Minimax (perfect play)', 'random-mover': 'Random Mover' },
   connect4: { 'strong-engine': 'Deep Minimax (8-ply search)', 'search-engine': 'Minimax (4-ply search)', 'random-mover': 'Random Mover' },
   othello: { 'strong-engine': 'Deep Minimax (4-ply search, perfect endgame)', 'search-engine': 'Minimax (3-ply search)', 'random-mover': 'Random Mover' },
+  checkers: { 'strong-engine': 'Deep Minimax (6-ply search)', 'search-engine': 'Minimax (3-ply search)', 'random-mover': 'Random Mover' },
+  go: { 'strong-engine': 'Monte Carlo (UCB1 playouts)', 'search-engine': 'Tactical Bot (atari & area)', 'random-mover': 'Random Mover' },
 };
 // Tic-tac-toe has one perfect player, so it lists one engine.
-const BOT_CHOICES: Record<Game, SeatForm['bot'][]> = { chess: ['strong-engine', 'search-engine', 'random-mover'], tictactoe: ['search-engine', 'random-mover'], connect4: ['strong-engine', 'search-engine', 'random-mover'], othello: ['strong-engine', 'search-engine', 'random-mover'] };
+const BOT_CHOICES: Record<Game, SeatForm['bot'][]> = {
+  chess: ['strong-engine', 'search-engine', 'random-mover'],
+  tictactoe: ['search-engine', 'random-mover'],
+  connect4: ['strong-engine', 'search-engine', 'random-mover'],
+  othello: ['strong-engine', 'search-engine', 'random-mover'],
+  checkers: ['strong-engine', 'search-engine', 'random-mover'],
+  go: ['strong-engine', 'search-engine', 'random-mover'],
+};
 interface SeatForm { kind: Kind; name: string; bot: 'random-mover' | 'search-engine' | 'strong-engine'; code: string; url: string }
 
 export const CODE_TEMPLATE = `// Runs inside the arena on every turn of your seat.
@@ -27,6 +36,8 @@ export const CODE_TEMPLATE = `// Runs inside the arena on every turn of your sea
 // Chess: state.fen too, chess.js is available as \`Chess\`; return "Nf3", "g1f3" or { from, to, promotion }.
 // Tic-tac-toe: return a cell like "b2" (the centre) or 1-9. Connect Four: a column, "1"-"7".
 // Othello: a square like "d3", or "pass" when that's the only legal move.
+// Checkers: a step like "a3-b4" or a jump like "a3xc5xe7" (captures are mandatory).
+// Go (9x9): an intersection like "e5" (columns a-h, j; rows 9-1) or "pass".
 export default function (state) {
   const captures = state.legalMoves.filter((m) => m.includes("x"));
   const pool = captures.length ? captures : state.legalMoves;
@@ -154,7 +165,7 @@ export function NewMatchForm() {
       <fieldset className="flex flex-col gap-2">
         <legend className="text-sm text-muted-foreground mb-1">Game</legend>
         <div className="flex flex-wrap gap-2">
-          {(['chess', 'connect4', 'othello', 'tictactoe'] as const).map((g) => (
+          {(['chess', 'checkers', 'connect4', 'go', 'othello', 'tictactoe'] as const).map((g) => (
             <Button key={g} type="button" variant={game === g ? 'default' : 'outline'} aria-pressed={game === g} onClick={() => setGame(g)} className="min-h-[40px]">
               {GAME_LABELS[g]}
             </Button>

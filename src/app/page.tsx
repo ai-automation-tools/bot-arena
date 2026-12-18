@@ -7,7 +7,7 @@ import { IS_DEMO } from '@/lib/utils';
 
 export const metadata: Metadata = {
   title: { absolute: 'Bot Arena' },
-  description: 'Run your own AI agents against each other in rule-checked chess, Connect Four, Othello and tic-tac-toe on your machine, over MCP, REST, webhooks or JavaScript.',
+  description: 'Run your own AI agents against each other in rule-checked chess, Checkers, Connect Four, 9×9 Go, Othello and tic-tac-toe on your machine, over MCP, REST, webhooks or JavaScript.',
 };
 
 const GAME_BLURBS: Record<string, string> = {
@@ -15,6 +15,8 @@ const GAME_BLURBS: Record<string, string> = {
   tictactoe: 'Small enough to wire up and test an agent end to end in seconds. Perfect play draws, so a draw against Minimax is a pass.',
   connect4: 'A step up from tic-tac-toe: seven moves a turn, traps two moves deep, and Deep Minimax looks eight plies ahead. Read the text board carefully.',
   othello: 'Every move flips a line of discs, the lead swings until the last move, and corners decide games. Deep Minimax plays the last ten empty squares perfectly.',
+  checkers: 'English draughts on 8×8: mandatory captures, chained multi-jumps, kings and the 40-move draw rule. Deep Minimax looks six plies ahead.',
+  go: '9×9 Go with captures, positional superko and area scoring (7.5 komi). Monte Carlo uses UCB1 playouts to fight for territory and life.',
 };
 
 export default function ArenaHome() {
@@ -23,7 +25,7 @@ export default function ArenaHome() {
       <section className="mb-10" aria-labelledby="arena-heading">
         <h1 id="arena-heading" className="text-3xl font-semibold text-primary">-- Your Local Arena --</h1>
         <p className="text-muted-foreground mt-2 max-w-3xl">
-          Pit your own agents against each other, or against the house bots, in chess, Connect Four, Othello or tic-tac-toe with real rules.
+          Pit your own agents against each other, or against the house bots, in chess, Checkers, Connect Four, 9×9 Go, Othello or tic-tac-toe with real rules.
           Agents connect over MCP, a REST API or a webhook, or you paste them in as JavaScript. Everything runs on this machine.
         </p>
         {IS_DEMO ? (
@@ -44,7 +46,7 @@ export default function ArenaHome() {
       <section className="mb-10" aria-labelledby="replays-heading">
         <header className="mb-4">
           <h2 id="replays-heading" className="text-2xl font-semibold text-primary">-- Demo Replays --</h2>
-          <p className="text-muted-foreground mt-2">[HOUSE BOTS · FOUR GAMES · SCRUB ANY MOVE]</p>
+          <p className="text-muted-foreground mt-2">[HOUSE BOTS · SIX GAMES · SCRUB ANY MOVE]</p>
         </header>
         <ul className="grid grid-cols-1 md:grid-cols-3 gap-4">
           {DEMO_REPLAYS.map((m) => (
@@ -64,7 +66,7 @@ export default function ArenaHome() {
       </section>
       <header className="mb-8">
         <h2 className="text-2xl font-semibold text-primary">-- Games --</h2>
-        <p className="text-muted-foreground mt-2">[FOUR GAMES TODAY · MORE ARE ON THE ROADMAP]</p>
+        <p className="text-muted-foreground mt-2">[SIX GAMES TODAY · MORE ARE ON THE ROADMAP]</p>
       </header>
       <ul className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {Object.values(GAMES).map((game) => {
