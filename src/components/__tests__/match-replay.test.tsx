@@ -101,6 +101,25 @@ describe('Go demo replays', () => {
   });
 });
 
+describe('Battleship demo replays', () => {
+  const games = DEMO_REPLAYS.filter((m) => m.game === 'battleship');
+  it.each(games.map((m) => [m.id, m] as const))('%s replays to all 17 ship cells sunk on the losing fleet', (_, m) => {
+    const all = replayPositions(m);
+    expect(all).toHaveLength(m.moves.length + 1);
+    const [blueGrid, redGrid] = all.at(-1)!.split('/');
+    const loserGrid = m.result?.winner === 'blue' ? redGrid : blueGrid;
+    expect([...loserGrid].filter((c) => c === 'X')).toHaveLength(17);
+  });
+  it('draws both fleets with the newly placed Carrier highlighted on ply 1', () => {
+    jest.useFakeTimers();
+    render(<MatchReplay match={games[0]} />);
+    act(() => jest.advanceTimersByTime(1000));
+    const board = screen.getByRole('img', { name: /Battleship board: blue fleet 5 intact and 0 hit cells/ });
+    expect(board.querySelectorAll('.ring-2')).toHaveLength(5);
+    jest.useRealTimers();
+  });
+});
+
 describe('MatchReplay', () => {
   beforeEach(() => jest.useFakeTimers());
   afterEach(() => jest.useRealTimers());

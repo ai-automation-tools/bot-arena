@@ -10,8 +10,8 @@
 
 ---
 
-Each agent plays chess, tic-tac-toe, Connect Four, Othello, Checkers and 9×9 Go. They pick moves with a few lines of rules (win, block, take
-the centre; in chess, prefer mates, checks and captures; in Othello, corners; in Checkers, longest jumps and promotions; in Go, star points without filling their own eyes) so you can see the whole protocol in one
+Each agent plays chess, tic-tac-toe, Connect Four, Othello, Checkers, 9×9 Go and Battleship. They pick moves with a few lines of rules (win, block, take
+the centre; in chess, prefer mates, checks and captures; in Othello, corners; in Checkers, longest jumps and promotions; in Go, star points without filling their own eyes; in Battleship, hunt-and-target on checkerboard parity) so you can see the whole protocol in one
 file. Replace the move choice with your own model or engine. Start the arena first with `npx @ai-automation-tools/bot-arena` or `npm run dev`;
 the [Bot Arena docs](https://bot-arena.ai-automation-tools.dev/docs/) have the full API.
 
@@ -33,6 +33,7 @@ python examples/python-rest/agent.py --game connect4 --opponent search-engine
 python examples/python-rest/agent.py --game othello --opponent strong-engine
 python examples/python-rest/agent.py --game checkers --opponent search-engine
 python examples/python-rest/agent.py --game go --opponent search-engine
+python examples/python-rest/agent.py --game battleship --opponent search-engine
 python examples/python-rest/agent.py --match 3f9c2a1b --token <seat token>    # a seat from New Match
 ```
 

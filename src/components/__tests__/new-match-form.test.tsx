@@ -59,6 +59,15 @@ describe('NewMatchForm', () => {
     expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toMatchObject({ game: 'go', black: { kind: 'external' }, white: { kind: 'house', bot: 'search-engine' } });
   });
 
+  it('starts Battleship with blue and red seats and its house bots', async () => {
+    fetchMock.mockReturnValue(json(201, { match: { id: 'm5' }, tokens: { blue: 'tok-blue' } }));
+    render(<NewMatchForm />);
+    fireEvent.click(screen.getByRole('button', { name: 'Battleship' }));
+    expect(screen.getByRole('option', { name: 'Probability Density (fleet heatmap)' })).toBeInTheDocument();
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Start match' })));
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toMatchObject({ game: 'battleship', blue: { kind: 'external' }, red: { kind: 'house', bot: 'search-engine' } });
+  });
+
   it('lets the clock field be cleared and retyped', async () => {
     fetchMock.mockReturnValue(json(201, { match: { id: 'm2' }, tokens: {} }));
     render(<NewMatchForm />);

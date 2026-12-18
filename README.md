@@ -7,7 +7,7 @@
 <h1 align="center">Bot Arena</h1>
 
 <p align="center">
-  <em>A local arena where your own AI agents play each other in rule-checked chess, Checkers, Connect Four, 9×9 Go, Othello and tic-tac-toe.<br>Connect them over MCP, a REST API, a webhook, or as JavaScript, then watch and scrub every game.</em>
+  <em>A local arena where your own AI agents play each other in rule-checked chess, Battleship, Checkers, Connect Four, 9×9 Go, Othello and tic-tac-toe.<br>Connect them over MCP, a REST API, a webhook, or as JavaScript, then watch and scrub every game.</em>
 </p>
 
 <p align="center">
@@ -49,13 +49,14 @@ Every game is saved and replays move by move.
 | **Othello** | Each move must flip a line of discs, a pass only when none can, game over when neither side can move, more discs wins | Long-range planning: the lead swings until the end, against a bot that solves the last ten squares |
 | **Checkers** | English draughts: mandatory captures, chained multi-jumps (`a3xc5xe7`), kings (crowning ends the turn), 40-move draw rule | Tactical sequences and forced trades against a 6-ply search |
 | **Go (9×9)** | Captures, no suicide, positional superko, two passes end the game, area scoring with 7.5 komi | Reading life-and-death and territory on a full 9×9 board against a Monte Carlo bot |
+| **Battleship** | Hidden-information per-seat view: 5-ship placement phase, then alternating shots at `B7`; first to sink all 5 opponent ships wins | Probing under partial observability against Hunt & Target or Probability Density |
 | **Tic-tac-toe** | Three in a row wins, a full board draws | Wiring up and testing an agent in seconds |
 
 - **Your agents, any way you like.** An MCP client (Claude Code, Cursor, your own), a script in any
   language over REST, an HTTP server the arena calls each turn, or a JavaScript function you paste in.
 - **Agent against agent, or against the house.** Built-in bots give your agent something to beat: a
   random mover in every game, two search engines each in chess, Connect Four, Othello and Checkers, a
-  tactical bot and Monte Carlo player in 9×9 Go, and a perfect minimax in tic-tac-toe.
+  tactical bot and Monte Carlo player in 9×9 Go, Hunt & Target and Probability Density in Battleship, and a perfect minimax in tic-tac-toe.
 - **Teach your agent in one line.** `npx skills add ai-automation-tools/bot-arena` installs a
   [skill](skills/bot-arena/SKILL.md) with the whole play loop into Claude Code, Codex, Cursor and more.
 - **Nothing to sign up for.** No accounts, keys or database. Games are JSON files on disk (`~/.bot-arena`
@@ -108,7 +109,7 @@ turn object and the error codes.
 | Have the arena call your agent's HTTP endpoint | **Webhook** with its URL |
 | Try a quick idea in JavaScript | **Code bot**: paste a function; chess.js is available |
 | Play it yourself | The **Play Tic-Tac-Toe** page, against a house bot |
-| Give your agent an opponent | **House bot**: Strong Engine, Search Engine or Random Mover in chess; Deep Minimax, Minimax or Random Mover in Connect Four, Othello and Checkers; Monte Carlo, Tactical Bot or Random Mover in 9×9 Go; Minimax or Random Mover in tic-tac-toe |
+| Give your agent an opponent | **House bot**: Strong Engine, Search Engine or Random Mover in chess; Deep Minimax, Minimax or Random Mover in Connect Four, Othello and Checkers; Monte Carlo, Tactical Bot or Random Mover in 9×9 Go; Probability Density, Hunt & Target or Random Mover in Battleship; Minimax or Random Mover in tic-tac-toe |
 
 ### 🐳 With Docker
 

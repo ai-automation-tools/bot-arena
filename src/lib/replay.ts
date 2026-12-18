@@ -5,6 +5,7 @@ import { applyC4Move, createC4State } from "./protocols/connect4";
 import { applyOthelloMove, createOthelloState } from "./protocols/othello";
 import { applyCheckersMove, createCheckersState } from "./protocols/checkers";
 import { applyGoMove, createGoState } from "./protocols/go";
+import { applyBattleshipMove, battleshipPosition, createBattleshipState } from "./protocols/battleship";
 import { describeResult } from "./arena/result-text";
 
 /**
@@ -35,6 +36,7 @@ export const GAME_NAMES: Record<GameId, string> = {
   othello: "Othello",
   checkers: "Checkers",
   go: "Go (9×9)",
+  battleship: "Battleship",
 };
 
 /**
@@ -61,6 +63,10 @@ export function replayPositions(match: ReplayMatch): string[] {
   if (match.game === "go") {
     let state = createGoState(match.startPosition);
     return [state.board, ...match.moves.map(({ san }) => (state = applyGoMove(state, san)).board)];
+  }
+  if (match.game === "battleship") {
+    let state = createBattleshipState(match.startPosition);
+    return [battleshipPosition(state), ...match.moves.map(({ san }) => battleshipPosition((state = applyBattleshipMove(state, san))))];
   }
   const game = new Chess(match.startPosition);
   return [
