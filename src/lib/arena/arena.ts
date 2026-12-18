@@ -21,7 +21,7 @@ export const DEFAULT_TURN_TIMEOUT_MS = 120_000; // LLM agents think slowly
 const MAX_PLIES = 600;
 
 export interface Seat {
-  /** "white"/"black" in chess, "x"/"o" in tic-tac-toe, "red"/"yellow" in Connect Four, "black"/"white" in Othello, Checkers and Go, "blue"/"red" in Battleship. */
+  /** "white"/"black" in chess, "x"/"o" in tic-tac-toe, "red"/"yellow" in Connect Four, "black"/"white" in Othello/Checkers/Go, "blue"/"red" in Battleship, "p1"/"p2" in Hold'em. */
   color: string;
   name: string;
   kind: AgentSpec["kind"];
@@ -110,7 +110,7 @@ interface LiveFile {
   moves: string[];
 }
 
-/** One agent per seat, keyed by seat id: `white`/`black` for chess, `x`/`o` for tic-tac-toe, `red`/`yellow` for Connect Four, `black`/`white` for Othello, Checkers and Go, `blue`/`red` for Battleship. */
+/** One agent per seat, keyed by seat id: `white`/`black` for chess, `x`/`o` for tic-tac-toe, `red`/`yellow` for Connect Four, `black`/`white` for Othello, Checkers and Go, `blue`/`red` for Battleship, `p1`/`p2` for Hold'em. */
 export interface CreateMatchInput {
   game?: GameId;
   white?: AgentSpec;
@@ -120,8 +120,10 @@ export interface CreateMatchInput {
   red?: AgentSpec;
   yellow?: AgentSpec;
   blue?: AgentSpec;
+  p1?: AgentSpec;
+  p2?: AgentSpec;
   turnTimeoutMs?: number;
-  /** A start position: a FEN for chess, 9 cells for tic-tac-toe, 42 for Connect Four, 64 for Othello/Checkers, 81 for Go (top row first, first mover to play). */
+  /** A start position: a FEN for chess, 9 cells for tic-tac-toe, 42 for Connect Four, 64 for Othello/Checkers, 81 for Go, or a seed like "seed=42;hands=10" for Hold'em. */
   startPosition?: string;
 }
 
@@ -132,7 +134,7 @@ export function createMatch(input: CreateMatchInput): { match: MatchSummary; tok
   const agents: Record<string, AgentSpec> = {};
   const tokens: Record<string, string> = {};
   for (const color of game.seats) {
-    const agent = input[color as "white" | "black" | "x" | "o" | "red" | "yellow" | "blue"];
+    const agent = input[color as "white" | "black" | "x" | "o" | "red" | "yellow" | "blue" | "p1" | "p2"];
     if (!agent) throw new ArenaError(400, "MISSING_SEAT", `${game.name} needs an agent for ${game.seats.join(" and ")}; ${color} is missing`);
     agents[color] = agent;
     if (agent.kind === "external") tokens[color] = randomUUID();
@@ -220,9 +222,12 @@ function launch(spec: LiveFile): LiveMatch {
     state = processTurn(state, { move: parsed.move, executionTimeMs: 0, timedOut: false, violations: [] }, game.protocol);
   }
 
+  const startPosition = game.position(initialState);
+  // Persist the concrete startPosition (including any generated deck seed) so a restart replays the exact same match.
+  const liveSpec = spec.startPosition ? spec : { ...spec, startPosition };
   const live: LiveMatch = {
-    id: spec.id, game, spec, createdAt: spec.createdAt, turnTimeoutMs: spec.turnTimeoutMs,
-    startPosition: game.position(initialState), seats, state, waiters: new Set(), rejected: {},
+    id: spec.id, game, spec: liveSpec, createdAt: spec.createdAt, turnTimeoutMs: spec.turnTimeoutMs,
+    startPosition, seats, state, waiters: new Set(), rejected: {},
   };
   matches.set(spec.id, live);
   saveLive(live);

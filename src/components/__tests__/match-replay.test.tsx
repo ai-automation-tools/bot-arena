@@ -120,6 +120,24 @@ describe('Battleship demo replays', () => {
   });
 });
 
+describe('Texas Holdem demo replays', () => {
+  const games = DEMO_REPLAYS.filter((m) => m.game === 'holdem');
+  it.each(games.map((m) => [m.id, m] as const))('%s replays to its stored chip winner with 2000 chips conserved', (_, m) => {
+    const all = replayPositions(m);
+    expect(all).toHaveLength(m.moves.length + 1);
+    const last = JSON.parse(all.at(-1)!);
+    expect(last.stacks.p1 + last.stacks.p2).toBe(2000);
+    if (m.result?.winner) {
+      const loser = m.result.winner === 'p1' ? 'p2' : 'p1';
+      expect(last.stacks[m.result.winner]).toBeGreaterThan(last.stacks[loser]);
+    }
+  });
+  it('draws the poker table with stacks, pot and cards', () => {
+    render(<MatchReplay match={games[0]} />);
+    expect(screen.getByRole('img', { name: /Texas Hold'em hand 1 of 10, preflop, pot 15/ })).toBeInTheDocument();
+  });
+});
+
 describe('MatchReplay', () => {
   beforeEach(() => jest.useFakeTimers());
   afterEach(() => jest.useRealTimers());

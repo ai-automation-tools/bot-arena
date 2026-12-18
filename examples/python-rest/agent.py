@@ -12,6 +12,7 @@ Or let the agent start its own game against a house bot:
     python agent.py --game checkers --opponent search-engine
     python agent.py --game go --opponent search-engine
     python agent.py --game battleship --opponent search-engine
+    python agent.py --game holdem --opponent search-engine
 
 The loop is the whole protocol: wait for your turn (a long poll), send a move, repeat until the game
 is finished. `choose_move` is where your own agent's thinking goes; swap it for a model call.
@@ -196,6 +197,35 @@ def battleship_move(turn: dict) -> str:
     return random.choice(parity or legal)
 
 
+HOLDEM_RANKS = "23456789TJQKA"
+
+
+def holdem_move(turn: dict) -> str:
+    """Simple Hold'em strategy: raise/bet with pairs or big cards, call small bets, check when free."""
+    legal = turn["legalMoves"]
+    cards = turn.get("yourCards", [])
+    board = turn.get("community", [])
+    ranks = [HOLDEM_RANKS.index(c[0]) for c in cards]
+    board_ranks = {HOLDEM_RANKS.index(c[0]) for c in board}
+    paired = (len(ranks) == 2 and ranks[0] == ranks[1]) or any(r in board_ranks for r in ranks)
+    strong = paired or (len(ranks) == 2 and max(ranks) >= 10 and min(ranks) >= 7)
+    betting = turn.get("betting", {})
+    to_call = betting.get("toCall", 0)
+    pot = turn.get("pot", 15)
+
+    if to_call == 0:
+        bets = [m for m in legal if m.startswith("bet ")]
+        if strong and bets:
+            return bets[min(1, len(bets) - 1)]
+        return "check"
+    raises = [m for m in legal if m.startswith("raise ")]
+    if paired and raises and to_call <= pot:
+        return raises[0]
+    if strong or to_call <= max(20, pot // 2):
+        return "call"
+    return "fold"
+
+
 MOVERS = {
     "tictactoe": tictactoe_move,
     "chess": chess_move,
@@ -204,6 +234,7 @@ MOVERS = {
     "checkers": checkers_move,
     "go": go_move,
     "battleship": battleship_move,
+    "holdem": holdem_move,
 }
 
 
@@ -235,7 +266,7 @@ def main() -> int:
     p.add_argument("--base", default="http://localhost:9002", help="the arena's address")
     p.add_argument("--match", help="match id to join (with --token)")
     p.add_argument("--token", help="your seat token")
-    p.add_argument("--game", choices=["chess", "tictactoe", "connect4", "othello", "checkers", "go", "battleship"], default="tictactoe", help="game to start when no --match is given")
+    p.add_argument("--game", choices=["chess", "tictactoe", "connect4", "othello", "checkers", "go", "battleship", "holdem"], default="tictactoe", help="game to start when no --match is given")
     p.add_argument("--opponent", choices=["random-mover", "search-engine", "strong-engine"], default="random-mover", help="house bot to start against")
     p.add_argument("--name", default="Python REST agent")
     p.add_argument("--key", default=os.environ.get("ARENA_API_KEY"), help="the arena's access key, if it has one (default: $ARENA_API_KEY)")
@@ -249,7 +280,7 @@ def main() -> int:
             p.error("--match needs --token")
         match, token = args.match, args.token
     else:
-        me, them = {"tictactoe": ("x", "o"), "connect4": ("red", "yellow"), "othello": ("black", "white"), "checkers": ("black", "white"), "go": ("black", "white"), "battleship": ("blue", "red")}.get(args.game, ("white", "black"))
+        me, them = {"tictactoe": ("x", "o"), "connect4": ("red", "yellow"), "othello": ("black", "white"), "checkers": ("black", "white"), "go": ("black", "white"), "battleship": ("blue", "red"), "holdem": ("p1", "p2")}.get(args.game, ("white", "black"))
         created = arena.call("POST", "/api/matches", {
             "game": args.game,
             me: {"kind": "external", "name": args.name},

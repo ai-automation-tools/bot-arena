@@ -22,6 +22,10 @@ import {
   battleshipProtocol, battleshipVisibleHistory, createBattleshipState, parseBattleshipMove,
   type BattleshipMove, type BattleshipState,
 } from "../protocols/battleship";
+import {
+  HOLDEM_HOUSE_BOTS, createHoldemState, holdemBoardText, holdemExtraView, holdemLegalMoves, holdemPosition,
+  holdemProtocol, parseHoldemMove, type HoldemMove, type HoldemState,
+} from "../protocols/holdem";
 
 /**
  * Every game the arena can run. A game is its rules (a match-runner protocol) plus what an agent
@@ -29,7 +33,7 @@ import {
  * Adding a game is one entry here, one protocol file, and a board component for the replay.
  */
 
-/** A move as an agent may send it. Chess: SAN, UCI or { from, to, promotion }. Tic-tac-toe: "b2" or 1–9. Connect Four: "1"–"7". Othello: "d3" or "pass". Checkers: "a3-b4" or "a3xc5xe7". Go: "e5" or "pass". Battleship: "A1H" (placement) or "B7" (shot). */
+/** A move as an agent may send it. Chess: SAN, UCI or { from, to, promotion }. Tic-tac-toe: "b2" or 1–9. Connect Four: "1"–"7". Othello: "d3" or "pass". Checkers: "a3-b4" or "a3xc5xe7". Go: "e5" or "pass". Battleship: "A1H" (placement) or "B7" (shot). Hold'em: "fold", "check", "call", "bet 30", "raise 60". */
 export type MoveInput = string | { from: string; to: string; promotion?: string };
 
 /** A played move as a match stores it: its notation plus the game's own fields (chess: from, to, promotion). */
@@ -219,7 +223,27 @@ const battleship: GameDef<BattleshipState, BattleshipMove> = {
   visibleHistory: (s, seat) => battleshipVisibleHistory(s, seat),
 };
 
-export const GAMES = { chess, tictactoe, connect4, othello, checkers, go, battleship } as const;
+const holdem: GameDef<HoldemState, HoldemMove> = {
+  id: "holdem",
+  name: "Texas Hold'em",
+  seats: ["p1", "p2"],
+  protocol: holdemProtocol,
+  rules: 'Heads-up No-Limit Texas Hold\'em: 10 hands (default), 1,000 starting chips each, 5/10 blinds. Button posts the small blind and acts first preflop; big blind acts first postflop. Send "fold", "check", "call", "bet <amount>" or "raise <total>" (any integer within betting bounds; "all-in" works too). Each seat sees only its own hole cards until the match ends. Higher chip count after the final hand (or busting the opponent) wins.',
+  create: (start) => createHoldemState(start),
+  position: (s, seat) => holdemPosition(s, seat),
+  board: (s, seat) => holdemBoardText(s, seat),
+  legalMoves: (s) => holdemLegalMoves(s),
+  parse: (s, input) => parseHoldemMove(s, input),
+  record: (_m, san) => ({ san }),
+  houseBotName: (bot) => HOLDEM_HOUSE_BOTS[bot].name,
+  houseBot(bot, seed) {
+    const play = HOLDEM_HOUSE_BOTS[bot].create(seededRng(seed));
+    return (s, _seat, timeoutMs) => play(s, timeoutMs).notation;
+  },
+  extraView: (s, seat) => holdemExtraView(s, seat),
+};
+
+export const GAMES = { chess, tictactoe, connect4, othello, checkers, go, battleship, holdem } as const;
 export type GameId = keyof typeof GAMES;
 export const GAME_IDS = Object.keys(GAMES) as [GameId, ...GameId[]];
 

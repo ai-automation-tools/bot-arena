@@ -6,6 +6,7 @@ import { applyOthelloMove, createOthelloState } from "./protocols/othello";
 import { applyCheckersMove, createCheckersState } from "./protocols/checkers";
 import { applyGoMove, createGoState } from "./protocols/go";
 import { applyBattleshipMove, battleshipPosition, createBattleshipState } from "./protocols/battleship";
+import { applyHoldemMove, createHoldemState, holdemPosition } from "./protocols/holdem";
 import { describeResult } from "./arena/result-text";
 
 /**
@@ -23,6 +24,8 @@ export interface ReplayMatch {
   moves: MoveRecord[];
   /** Absent while the game is still going. */
   result?: { winner?: string | null; reason: string } | null;
+  /** Whose move it is right now (for live matches whose turn order isn't strictly alternating). */
+  toMove?: string;
   seed?: number;
   /** Chess fixtures: the position the stored game ends on, checked by the tests. */
   finalFen?: string;
@@ -37,6 +40,7 @@ export const GAME_NAMES: Record<GameId, string> = {
   checkers: "Checkers",
   go: "Go (9×9)",
   battleship: "Battleship",
+  holdem: "Texas Hold'em",
 };
 
 /**
@@ -68,6 +72,10 @@ export function replayPositions(match: ReplayMatch): string[] {
     let state = createBattleshipState(match.startPosition);
     return [battleshipPosition(state), ...match.moves.map(({ san }) => battleshipPosition((state = applyBattleshipMove(state, san))))];
   }
+  if (match.game === "holdem") {
+    let state = createHoldemState(match.startPosition);
+    return [holdemPosition(state), ...match.moves.map(({ san }) => holdemPosition((state = applyHoldemMove(state, san))))];
+  }
   const game = new Chess(match.startPosition);
   return [
     match.startPosition,
@@ -81,6 +89,9 @@ export function replayPositions(match: ReplayMatch): string[] {
 /** "Minimax wins by three in a row", "Draw by full board", or whose move it is. */
 export function resultText(match: ReplayMatch): string {
   const seats = Object.keys(match.players);
-  if (!match.result) return `${match.players[seats[match.moves.length % 2]].name} to move`;
+  if (!match.result) {
+    const next = match.toMove ?? seats[match.moves.length % 2];
+    return `${match.players[next]?.name ?? next} to move`;
+  }
   return describeResult(match.result, (seat) => match.players[seat]?.name ?? seat);
 }

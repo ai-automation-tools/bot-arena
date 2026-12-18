@@ -5,6 +5,7 @@ import { playOthelloDemo } from "./protocols/othello";
 import { playCheckersDemo } from "./protocols/checkers";
 import { playGoDemo } from "./protocols/go";
 import { playBattleshipDemo } from "./protocols/battleship";
+import { playHoldemDemo } from "./protocols/holdem";
 import type { ReplayMatch } from "./replay";
 import engineVsRandom from "@/data/demo-matches/engine-vs-random.json";
 import randomVsEngine from "@/data/demo-matches/random-vs-engine.json";
@@ -40,6 +41,8 @@ export const DEMO_REPLAYS: ReplayMatch[] = [
   playGoDemo("go-tactical-vs-random", 2, "search-engine", "random-mover"),
   playBattleshipDemo("battleship-prob-vs-hunt", 2, "strong-engine", "search-engine"),
   playBattleshipDemo("battleship-hunt-vs-random", 1, "search-engine", "random-mover"),
+  playHoldemDemo("holdem-mc-vs-tag", 3, "strong-engine", "search-engine"),
+  playHoldemDemo("holdem-tag-vs-random", 1, "search-engine", "random-mover"),
 ];
 
 export function getDemoReplay(id: string): ReplayMatch | undefined {
