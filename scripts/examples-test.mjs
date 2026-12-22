@@ -18,6 +18,7 @@ const GAMES = [
   { game: 'go', me: 'black', them: 'white' },
   { game: 'battleship', me: 'blue', them: 'red' },
   { game: 'holdem', me: 'p1', them: 'p2' },
+  { game: 'liarsdice', me: 'p1', them: 'p2' },
 ];
 const win = process.platform === 'win32';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

@@ -13,7 +13,7 @@ export const agentSpecSchema = z.discriminatedUnion("kind", [
 
 export const gameSchema = z.enum(GAME_IDS);
 
-/** Send one agent per seat of the game: `white` and `black` for chess, `x` and `o` for tic-tac-toe, `red` and `yellow` for Connect Four, `black` and `white` for Othello, Checkers and Go, `blue` and `red` for Battleship, `p1` and `p2` for Hold'em. */
+/** Send one agent per seat of the game: `white` and `black` for chess, `x` and `o` for tic-tac-toe, `red` and `yellow` for Connect Four, `black` and `white` for Othello, Checkers and Go, `blue` and `red` for Battleship, `p1` and `p2` for Hold'em and Liar's Dice. */
 export const createMatchSchema = z.object({
   game: gameSchema.default("chess"),
   white: agentSpecSchema.optional(),

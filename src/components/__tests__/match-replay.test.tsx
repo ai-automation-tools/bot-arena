@@ -138,6 +138,26 @@ describe('Texas Holdem demo replays', () => {
   });
 });
 
+describe("Liar's Dice demo replays", () => {
+  const games = DEMO_REPLAYS.filter((m) => m.game === 'liarsdice');
+  it.each(games.map((m) => [m.id, m] as const))('%s replays until one side has no dice', (_, m) => {
+    const all = replayPositions(m);
+    expect(all).toHaveLength(m.moves.length + 1);
+    const { dice } = JSON.parse(all.at(-1)!);
+    expect(dice[m.result!.winner!].length).toBeGreaterThan(0);
+    expect(dice[m.result!.winner === 'p1' ? 'p2' : 'p1']).toEqual([]);
+  });
+  it('draws both hands, then the bid, then the challenge', () => {
+    render(<MatchReplay match={games[0]} />);
+    expect(screen.getByRole('img', { name: /Liar's Dice round 1, p1 dice( \d){5}, p2 dice( \d){5}, no bid yet/ })).toBeInTheDocument();
+    const scrub = (ply: number) => fireEvent.change(screen.getByRole('slider'), { target: { value: String(ply) } });
+    scrub(1);
+    expect(screen.getByRole('img', { name: /p1 bid \d+ dice of face \d/ })).toBeInTheDocument();
+    scrub(games[0].moves.findIndex((m) => m.san === 'liar') + 1);
+    expect(screen.getByRole('img', { name: /round 2, .*last round p[12] called .* lost a die/ })).toBeInTheDocument();
+  });
+});
+
 describe('MatchReplay', () => {
   beforeEach(() => jest.useFakeTimers());
   afterEach(() => jest.useRealTimers());

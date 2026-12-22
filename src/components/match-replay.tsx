@@ -11,6 +11,7 @@ import { CheckersBoard } from '@/components/checkers-board';
 import { GoBoard } from '@/components/go-board';
 import { BattleshipBoard } from '@/components/battleship-board';
 import { HoldemBoard } from '@/components/holdem-board';
+import { LiarsDiceBoard } from '@/components/liarsdice-board';
 import { replayPositions, resultText as describeResult, type ReplayMatch } from '@/lib/replay';
 
 type PlaybackSpeed = 0.5 | 1 | 2 | 4;
@@ -101,6 +102,8 @@ export function MatchReplay({ match }: { match: ReplayMatch }) {
             <BattleshipBoard board={positions[ply]} ply={ply} highlight={lastMove?.san} />
           ) : match.game === 'holdem' ? (
             <HoldemBoard board={positions[ply]} />
+          ) : match.game === 'liarsdice' ? (
+            <LiarsDiceBoard board={positions[ply]} />
           ) : match.game === 'connect4' ? (
             // The disc that just landed: the one cell that differs from the previous position.
             <C4Board board={positions[ply]} highlight={ply > 0 ? [...positions[ply]].findIndex((c, i) => c !== positions[ply - 1][i]) : undefined} />

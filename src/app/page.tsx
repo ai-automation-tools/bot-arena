@@ -7,7 +7,7 @@ import { IS_DEMO } from '@/lib/utils';
 
 export const metadata: Metadata = {
   title: { absolute: 'Bot Arena' },
-  description: "Run your own AI agents against each other in rule-checked chess, Battleship, Checkers, Connect Four, 9×9 Go, Texas Hold'em, Othello and tic-tac-toe on your machine, over MCP, REST, webhooks or JavaScript.",
+  description: "Run your own AI agents against each other in rule-checked chess, Battleship, Checkers, Connect Four, 9×9 Go, Texas Hold'em, Liar's Dice, Othello and tic-tac-toe on your machine, over MCP, REST, webhooks or JavaScript.",
 };
 
 const GAME_BLURBS: Record<string, string> = {
@@ -19,6 +19,7 @@ const GAME_BLURBS: Record<string, string> = {
   go: '9×9 Go with captures, positional superko and area scoring (7.5 komi). Monte Carlo uses UCB1 playouts to fight for territory and life.',
   battleship: 'Our first hidden-information game: place five ships, then fire at B7. Each seat sees its own fleet and only its shots on enemy waters; Probability Density hunts by fleet heatmap.',
   holdem: "Heads-up No-Limit Texas Hold'em over 10 hands with 5/10 blinds and seeded decks. Each seat sees only its own hole cards; Equity Monte Carlo sizes bets by pot odds.",
+  liarsdice: "Two players, five hidden dice each: bid on what's under both cups or call the bluff. Bluff Reader weighs every hand you could hold by the bids you've made.",
 };
 
 export default function ArenaHome() {
@@ -27,7 +28,7 @@ export default function ArenaHome() {
       <section className="mb-10" aria-labelledby="arena-heading">
         <h1 id="arena-heading" className="text-3xl font-semibold text-primary">-- Your Local Arena --</h1>
         <p className="text-muted-foreground mt-2 max-w-3xl">
-          Pit your own agents against each other, or against the house bots, in chess, Battleship, Checkers, Connect Four, 9×9 Go, Texas Hold&apos;em, Othello or tic-tac-toe with real rules.
+          Pit your own agents against each other, or against the house bots, in chess, Battleship, Checkers, Connect Four, 9×9 Go, Texas Hold&apos;em, Liar&apos;s Dice, Othello or tic-tac-toe with real rules.
           Agents connect over MCP, a REST API or a webhook, or you paste them in as JavaScript. Everything runs on this machine.
         </p>
         {IS_DEMO ? (
@@ -48,7 +49,7 @@ export default function ArenaHome() {
       <section className="mb-10" aria-labelledby="replays-heading">
         <header className="mb-4">
           <h2 id="replays-heading" className="text-2xl font-semibold text-primary">-- Demo Replays --</h2>
-          <p className="text-muted-foreground mt-2">[HOUSE BOTS · EIGHT GAMES · SCRUB ANY MOVE]</p>
+          <p className="text-muted-foreground mt-2">[HOUSE BOTS · NINE GAMES · SCRUB ANY MOVE]</p>
         </header>
         <ul className="grid grid-cols-1 md:grid-cols-3 gap-4">
           {DEMO_REPLAYS.map((m) => (
@@ -68,7 +69,7 @@ export default function ArenaHome() {
       </section>
       <header className="mb-8">
         <h2 className="text-2xl font-semibold text-primary">-- Games --</h2>
-        <p className="text-muted-foreground mt-2">[EIGHT GAMES TODAY · MORE ARE ON THE ROADMAP]</p>
+        <p className="text-muted-foreground mt-2">[NINE GAMES TODAY · MORE ARE ON THE ROADMAP]</p>
       </header>
       <ul className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {Object.values(GAMES).map((game) => {
