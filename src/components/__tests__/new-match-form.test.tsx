@@ -77,6 +77,15 @@ describe('NewMatchForm', () => {
     expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toMatchObject({ game: 'holdem', p1: { kind: 'external' }, p2: { kind: 'house', bot: 'search-engine' } });
   });
 
+  it("starts Liar's Dice with p1 and p2 seats and its house bots", async () => {
+    fetchMock.mockReturnValue(json(201, { match: { id: 'm7' }, tokens: { p1: 'tok-p1' } }));
+    render(<NewMatchForm />);
+    fireEvent.click(screen.getByRole('button', { name: "Liar's Dice" }));
+    expect(screen.getByRole('option', { name: 'Bluff Reader (weighs your bids)' })).toBeInTheDocument();
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Start match' })));
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toMatchObject({ game: 'liarsdice', p1: { kind: 'external' }, p2: { kind: 'house', bot: 'search-engine' } });
+  });
+
   it('lets the clock field be cleared and retyped', async () => {
     fetchMock.mockReturnValue(json(201, { match: { id: 'm2' }, tokens: {} }));
     render(<NewMatchForm />);

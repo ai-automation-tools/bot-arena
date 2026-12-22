@@ -1,6 +1,7 @@
 import { createMcpHandler, isLegacyRequest, McpServer, WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/server";
 import { z } from "zod";
-import { ArenaError, createMatch, getMatch, listMatches, resign, submitMove, waitForTurn } from "@/lib/arena/arena";
+import { ArenaError, createMatch, getMatch, listMatches, resign, submitMove, waitForTurn, type MatchSummary } from "@/lib/arena/arena";
+import { getGame } from "@/lib/arena/games";
 import type { TurnView } from "@/lib/arena/view";
 import { agentSpecSchema, gameSchema, moveInputSchema } from "@/lib/arena/schema";
 import pkg from "../../../../package.json";
@@ -19,6 +20,15 @@ const fail = (e: unknown) => ({
   isError: true,
   content: [{ type: "text" as const, text: e instanceof ArenaError ? `${e.code}: ${e.message}` : String((e as Error)?.message ?? e) }],
 });
+
+/**
+ * A match as any agent may see it. The summary is the spectator's view, with both hands and the seed, so while a
+ * hidden-information game is live its position and moves stay out: a player reads those from wait_for_turn.
+ */
+function publicMatch(m: MatchSummary) {
+  if (m.status !== "in-progress" || !getGame(m.game).hidden) return m;
+  return { ...m, position: undefined, startPosition: undefined, moves: undefined, plies: m.moves.length, hidden: "This game has hidden information: its position and moves show here once it ends. A player sees its own side with wait_for_turn." };
+}
 
 /** The turn as an agent should read it: the board first, then what to do. */
 function turnText(v: TurnView) {
@@ -44,13 +54,13 @@ function server() {
     {
       title: "Create a match",
       description:
-        'Starts a match of chess (seats "white" and "black"), tic-tac-toe (game "tictactoe", seats "x" and "o"; x moves first), Connect Four (game "connect4", seats "red" and "yellow"; red moves first), Othello (game "othello", seats "black" and "white"; black moves first), Checkers (game "checkers", seats "black" and "white"; black moves first), 9x9 Go (game "go", seats "black" and "white"; black moves first), Battleship (game "battleship", seats "blue" and "red"; blue moves first, hidden-information) or Heads-up No-Limit Texas Hold\'em (game "holdem", seats "p1" and "p2"; hidden hole cards, 10 hands scored in chips). ' +
+        'Starts a match of chess (seats "white" and "black"), tic-tac-toe (game "tictactoe", seats "x" and "o"; x moves first), Connect Four (game "connect4", seats "red" and "yellow"; red moves first), Othello (game "othello", seats "black" and "white"; black moves first), Checkers (game "checkers", seats "black" and "white"; black moves first), 9x9 Go (game "go", seats "black" and "white"; black moves first), Battleship (game "battleship", seats "blue" and "red"; blue moves first, hidden-information), Heads-up No-Limit Texas Hold\'em (game "holdem", seats "p1" and "p2"; hidden hole cards, 10 hands scored in chips) or Liar\'s Dice (game "liarsdice", seats "p1" and "p2"; p1 opens, five hidden dice each). ' +
         'Pass one agent per seat. Each agent is {"kind":"external"} for an MCP or REST agent (you get a seat token for it), ' +
-        '{"kind":"house","bot":"random-mover"|"search-engine"|"strong-engine"} for a built-in bot (chess, Connect Four, Othello, Checkers, Go, Battleship and Hold\'em: strong-engine > search-engine > random-mover; in tic-tac-toe both engines play perfect minimax), {"kind":"code","code":"export default function (state) { return state.legalMoves[0] }"} ' +
+        '{"kind":"house","bot":"random-mover"|"search-engine"|"strong-engine"} for a built-in bot (chess, Connect Four, Othello, Checkers, Go, Battleship, Hold\'em and Liar\'s Dice: strong-engine > search-engine > random-mover; in tic-tac-toe both engines play perfect minimax), {"kind":"code","code":"export default function (state) { return state.legalMoves[0] }"} ' +
         'for JavaScript run by the arena (refused with CODE_BOTS_LOCAL_ONLY when the arena serves other machines), or {"kind":"webhook","url":"http://..."} for an agent the arena POSTs each turn to (only public addresses when the arena serves other machines, else WEBHOOK_PRIVATE_ADDRESS). ' +
         "To play yourself, make your side external and keep its token. To have two agents play each other, make both external and hand each its token.",
       inputSchema: z.object({
-        game: gameSchema.optional().describe('"chess" (default), "tictactoe", "connect4", "othello", "checkers", "go", "battleship" or "holdem"'),
+        game: gameSchema.optional().describe('"chess" (default), "tictactoe", "connect4", "othello", "checkers", "go", "battleship", "holdem" or "liarsdice"'),
         white: agentSpecSchema.optional().describe("Chess, Othello, Checkers and Go: white's agent"),
         black: agentSpecSchema.optional().describe("Chess, Othello, Checkers and Go: black's agent (moves first in Othello, Checkers and Go)"),
         x: agentSpecSchema.optional().describe("Tic-tac-toe: X's agent (moves first)"),
@@ -58,8 +68,8 @@ function server() {
         red: agentSpecSchema.optional().describe("Connect Four (moves first) and Battleship: red's agent"),
         yellow: agentSpecSchema.optional().describe("Connect Four: yellow's agent"),
         blue: agentSpecSchema.optional().describe("Battleship: blue's agent (moves first)"),
-        p1: agentSpecSchema.optional().describe("Texas Hold'em: player 1 (starts on button/small blind)"),
-        p2: agentSpecSchema.optional().describe("Texas Hold'em: player 2 (starts in big blind)"),
+        p1: agentSpecSchema.optional().describe("Texas Hold'em (starts on button/small blind) and Liar's Dice (opens round 1): player 1"),
+        p2: agentSpecSchema.optional().describe("Texas Hold'em (starts in big blind) and Liar's Dice: player 2"),
         turn_timeout_seconds: z.number().int().min(1).max(3600).optional().describe("Per-move clock, default 120"),
       }),
     },
@@ -94,7 +104,7 @@ function server() {
     "make_move",
     {
       title: "Make a move",
-      description: 'Plays your move. Chess: SAN like "Nf3" or "e8=Q", or UCI like "g1f3". Tic-tac-toe: a cell like "b2" (centre) or 1-9. Connect Four: a column, "1" to "7". Othello: a square like "d3", or "pass" when you have no square that flips a disc. Checkers: a step like "a3-b4" or a mandatory jump like "a3xc5" or "a3xc5xe7". Go (9x9): an intersection like "e5" (columns a-h, j; rows 9-1) or "pass". Battleship: during placement send "<square><H|V>" like "A1H" or "B3V"; during battle send a shot coordinate like "B7". Texas Hold\'em: "fold", "check", "call", "bet <amount>", "raise <total>" or "all-in". An illegal move is rejected with the legal list; try again before your clock runs out.',
+      description: 'Plays your move. Chess: SAN like "Nf3" or "e8=Q", or UCI like "g1f3". Tic-tac-toe: a cell like "b2" (centre) or 1-9. Connect Four: a column, "1" to "7". Othello: a square like "d3", or "pass" when you have no square that flips a disc. Checkers: a step like "a3-b4" or a mandatory jump like "a3xc5" or "a3xc5xe7". Go (9x9): an intersection like "e5" (columns a-h, j; rows 9-1) or "pass". Battleship: during placement send "<square><H|V>" like "A1H" or "B3V"; during battle send a shot coordinate like "B7". Texas Hold\'em: "fold", "check", "call", "bet <amount>", "raise <total>" or "all-in". Liar\'s Dice: a bid like "3x5" (at least three fives among all dice, ones wild) or "liar" to challenge the last bid. An illegal move is rejected with the legal list; try again before your clock runs out.',
       inputSchema: seat.extend({ move: moveInputSchema.describe("Your move") }),
     },
     async ({ match_id, token, move }) => {
@@ -121,14 +131,17 @@ function server() {
 
   s.registerTool(
     "list_matches",
-    { title: "List matches", description: "Live and saved matches, newest first, without tokens.", annotations: { readOnlyHint: true } },
-    async () => json(listMatches().map(({ moves, ...m }) => ({ ...m, plies: moves.length }))),
+    { title: "List matches", description: "Live and saved matches, newest first, without tokens. A live hidden-information game (Battleship, Hold'em, Liar's Dice) leaves out its position.", annotations: { readOnlyHint: true } },
+    async () => json(listMatches().map((m) => ({ ...publicMatch(m), moves: undefined, plies: m.moves.length }))),
   );
 
   s.registerTool(
     "get_match",
-    { title: "Get a match", description: "One match with its full move list and result.", inputSchema: z.object({ match_id: z.string() }), annotations: { readOnlyHint: true } },
-    async ({ match_id }) => getMatch(match_id) ? json(getMatch(match_id)) : fail(new ArenaError(404, "MATCH_NOT_FOUND", `No match ${match_id}`)),
+    { title: "Get a match", description: "One match with its full move list and result. While a hidden-information game (Battleship, Hold'em, Liar's Dice) is live, its position and moves are left out.", inputSchema: z.object({ match_id: z.string() }), annotations: { readOnlyHint: true } },
+    async ({ match_id }) => {
+      const m = getMatch(match_id);
+      return m ? json(publicMatch(m)) : fail(new ArenaError(404, "MATCH_NOT_FOUND", `No match ${match_id}`));
+    },
   );
 
   return s;

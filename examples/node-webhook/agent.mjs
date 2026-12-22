@@ -153,7 +153,20 @@ function holdemMove(turn) {
   return "fold";
 }
 
-const MOVERS = { tictactoe: tictactoeMove, chess: chessMove, connect4: connect4Move, othello: othelloMove, checkers: checkersMove, go: goMove, battleship: battleshipMove, holdem: holdemMove };
+/** Liar's Dice: call a bid that needs more than its fair share of the hidden dice, else raise on the face held most. */
+function liarsdiceMove(turn) {
+  const mine = (face) => turn.yourDice.filter((d) => d === face || d === 1).length;
+  const hidden = turn.diceCount[turn.you === "p1" ? "p2" : "p1"];
+  // What a bid asks of the other side's dice, beyond the third (a sixth for ones) expected to match.
+  const stretch = ({ count, face }) => count - mine(face) - hidden / (face === 1 ? 6 : 3);
+  if (turn.currentBid && stretch(turn.currentBid) > 0.7) return "liar";
+  const bids = turn.legalMoves.filter((m) => m !== "liar").map((m) => ({ m, count: Number(m.split("x")[0]), face: Number(m.split("x")[1]) }));
+  const good = bids.filter((b) => stretch(b) <= 0);
+  if (good.length) return pick(good).m;
+  return turn.currentBid ? "liar" : bids[0].m;
+}
+
+const MOVERS = { tictactoe: tictactoeMove, chess: chessMove, connect4: connect4Move, othello: othelloMove, checkers: checkersMove, go: goMove, battleship: battleshipMove, holdem: holdemMove, liarsdice: liarsdiceMove };
 const chooseMove = (turn) => MOVERS[turn.game](turn);
 
 const server = createServer(async (req, res) => {

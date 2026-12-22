@@ -64,6 +64,18 @@ describe.each([
     expect(match.status).toBe("completed");
   });
 
+  it("keeps both hands of a live hidden-information game out of get_match and list_matches", async () => {
+    const created = JSON.parse(text(await client.callTool({ name: "create_match", arguments: { game: "liarsdice", p1: { kind: "external" }, p2: { kind: "external" } } })));
+    const get = async () => JSON.parse(text(await client.callTool({ name: "get_match", arguments: { match_id: created.match_id } })));
+    const listed = async () => JSON.parse(text(await client.callTool({ name: "list_matches", arguments: {} }))).find((m: { id: string }) => m.id === created.match_id);
+    for (const live of [await get(), await listed()]) {
+      expect(live).toMatchObject({ game: "liarsdice", status: "in-progress", plies: 0, hidden: expect.any(String) });
+      for (const key of ["position", "startPosition", "moves"]) expect(live).not.toHaveProperty(key);
+    }
+    await client.callTool({ name: "resign", arguments: { match_id: created.match_id, token: created.tokens.p1 } });
+    expect(JSON.parse((await get()).position).dice.p2).toEqual(expect.arrayContaining([expect.any(Number)]));
+  });
+
   it("answers a bad match id as a tool error", async () => {
     const r = await client.callTool({ name: "get_match", arguments: { match_id: "nope" } });
     expect(r.isError).toBe(true);

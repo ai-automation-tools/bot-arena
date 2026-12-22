@@ -26,6 +26,10 @@ import {
   HOLDEM_HOUSE_BOTS, createHoldemState, holdemBoardText, holdemExtraView, holdemLegalMoves, holdemPosition,
   holdemProtocol, parseHoldemMove, type HoldemMove, type HoldemState,
 } from "../protocols/holdem";
+import {
+  LIARSDICE_HOUSE_BOTS, createLiarsDiceState, liarsDiceBoardText, liarsDiceExtraView, liarsDiceLegalMoves, liarsDicePosition,
+  liarsDiceProtocol, parseLiarsDiceMove, type LiarsDiceMove, type LiarsDiceState,
+} from "../protocols/liarsdice";
 
 /**
  * Every game the arena can run. A game is its rules (a match-runner protocol) plus what an agent
@@ -33,7 +37,7 @@ import {
  * Adding a game is one entry here, one protocol file, and a board component for the replay.
  */
 
-/** A move as an agent may send it. Chess: SAN, UCI or { from, to, promotion }. Tic-tac-toe: "b2" or 1–9. Connect Four: "1"–"7". Othello: "d3" or "pass". Checkers: "a3-b4" or "a3xc5xe7". Go: "e5" or "pass". Battleship: "A1H" (placement) or "B7" (shot). Hold'em: "fold", "check", "call", "bet 30", "raise 60". */
+/** A move as an agent may send it. Chess: SAN, UCI or { from, to, promotion }. Tic-tac-toe: "b2" or 1–9. Connect Four: "1"–"7". Othello: "d3" or "pass". Checkers: "a3-b4" or "a3xc5xe7". Go: "e5" or "pass". Battleship: "A1H" (placement) or "B7" (shot). Hold'em: "fold", "check", "call", "bet 30", "raise 60". Liar's Dice: "3x5" or "liar". */
 export type MoveInput = string | { from: string; to: string; promotion?: string };
 
 /** A played move as a match stores it: its notation plus the game's own fields (chess: from, to, promotion). */
@@ -46,6 +50,8 @@ export interface GameDef<S = unknown, M = unknown> {
   seats: readonly [string, string];
   protocol: ProtocolDefinition<S, M>;
   rules: string;
+  /** Seats hold secrets while the match is live, so an agent only sees the state through its own seat's view. */
+  hidden?: true;
   create(start?: string): S;
   /**
    * The position as one string (chess: FEN; tic-tac-toe: 9 cells, Connect Four: 42, Othello & Checkers: 64,
@@ -207,6 +213,7 @@ const battleship: GameDef<BattleshipState, BattleshipMove> = {
   name: "Battleship",
   seats: ["blue", "red"],
   protocol: battleshipProtocol,
+  hidden: true,
   rules: 'Battleship on a 10x10 grid (columns A-J, rows 1-10). First, a placement phase (10 plies alternating blue and red): place Carrier (5), Battleship (4), Cruiser (3), Submarine (3) and Destroyer (2) in order as e.g. "A1H" (right) or "A1V" (down). Then battle: alternate shots like "B7". Each seat sees its own fleet and only its shots (`X` hit, `o` miss) plus sunk ships on enemy waters; opponent placements stay hidden until the game ends. First to sink all 5 opponent ships wins. Blue moves first.',
   create: (start) => createBattleshipState(start),
   position: (s, seat) => battleshipPosition(s, seat),
@@ -228,6 +235,7 @@ const holdem: GameDef<HoldemState, HoldemMove> = {
   name: "Texas Hold'em",
   seats: ["p1", "p2"],
   protocol: holdemProtocol,
+  hidden: true,
   rules: 'Heads-up No-Limit Texas Hold\'em: 10 hands (default), 1,000 starting chips each, 5/10 blinds. Button posts the small blind and acts first preflop; big blind acts first postflop. Send "fold", "check", "call", "bet <amount>" or "raise <total>" (any integer within betting bounds; "all-in" works too). Each seat sees only its own hole cards until the match ends. Higher chip count after the final hand (or busting the opponent) wins.',
   create: (start) => createHoldemState(start),
   position: (s, seat) => holdemPosition(s, seat),
@@ -243,7 +251,28 @@ const holdem: GameDef<HoldemState, HoldemMove> = {
   extraView: (s, seat) => holdemExtraView(s, seat),
 };
 
-export const GAMES = { chess, tictactoe, connect4, othello, checkers, go, battleship, holdem } as const;
+const liarsdice: GameDef<LiarsDiceState, LiarsDiceMove> = {
+  id: "liarsdice",
+  name: "Liar's Dice",
+  seats: ["p1", "p2"],
+  protocol: liarsDiceProtocol,
+  hidden: true,
+  rules: 'Liar\'s Dice for two: five dice each, rolled in secret every round. Take turns to bid on ALL dice in play: "3x5" says at least three show a five. Ones are wild and count towards every face; a bid on ones counts only ones. Raise with more dice of any face or the same number of a higher face, or send "liar" to challenge the last bid. Both hands are then shown: if the bid holds the challenger loses a die, otherwise the bidder does, and whoever lost opens the next round. Lose all your dice and you lose the match. p1 opens round 1.',
+  create: (start) => createLiarsDiceState(start),
+  position: (s, seat) => liarsDicePosition(s, seat),
+  board: (s, seat) => liarsDiceBoardText(s, seat),
+  legalMoves: (s) => liarsDiceLegalMoves(s),
+  parse: (s, input) => parseLiarsDiceMove(s, input),
+  record: (_m, san) => ({ san }),
+  houseBotName: (bot) => LIARSDICE_HOUSE_BOTS[bot].name,
+  houseBot(bot, seed) {
+    const play = LIARSDICE_HOUSE_BOTS[bot].create(seededRng(seed));
+    return (s) => play(s).notation;
+  },
+  extraView: (s, seat) => liarsDiceExtraView(s, seat),
+};
+
+export const GAMES = { chess, tictactoe, connect4, othello, checkers, go, battleship, holdem, liarsdice } as const;
 export type GameId = keyof typeof GAMES;
 export const GAME_IDS = Object.keys(GAMES) as [GameId, ...GameId[]];
 

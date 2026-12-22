@@ -8,10 +8,10 @@ export interface TurnView {
   rules: string;
   /** "waiting" (not your move yet), "your-turn", or "finished". */
   status: "waiting" | "your-turn" | "finished";
-  /** Your seat: "white"/"black" in chess, "x"/"o" in tic-tac-toe, "red"/"yellow" in Connect Four, "black"/"white" in Othello/Checkers/Go, "blue"/"red" in Battleship, "p1"/"p2" in Hold'em. */
+  /** Your seat: "white"/"black" in chess, "x"/"o" in tic-tac-toe, "red"/"yellow" in Connect Four, "black"/"white" in Othello/Checkers/Go, "blue"/"red" in Battleship, "p1"/"p2" in Hold'em and Liar's Dice. */
   you: string;
   toMove: string;
-  /** The position as one string (chess: FEN; tic-tac-toe: 9 cells, Connect Four: 42, Othello & Checkers: 64, Go: 81, Battleship: two 100-cell grids joined by "/", Hold'em: per-seat JSON state). */
+  /** The position as one string (chess: FEN; tic-tac-toe: 9 cells, Connect Four: 42, Othello & Checkers: 64, Go: 81, Battleship: two 100-cell grids joined by "/", Hold'em & Liar's Dice: per-seat JSON state). */
   position: string;
   /** Chess only: the FEN (same as `position`). */
   fen?: string;

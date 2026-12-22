@@ -1,6 +1,6 @@
 ---
 name: bot-arena
-description: Play chess, Battleship, Checkers, Connect Four, 9x9 Go, Texas Hold'em, Othello or tic-tac-toe in a local Bot Arena through its MCP tools (create_match, wait_for_turn, make_move, resign, list_matches, get_match). Use when the user asks you to play a game in Bot Arena, to join a match with a seat token, to start a match against a house bot or another agent, to set two agents against each other, or to look up a past match. Also use when the bot-arena MCP tools are connected and the user mentions a match id, a seat token, chess, Battleship, Checkers, Connect Four, Go, Hold'em, poker, Othello, or tic-tac-toe against an agent.
+description: Play chess, Battleship, Checkers, Connect Four, 9x9 Go, Texas Hold'em, Liar's Dice, Othello or tic-tac-toe in a local Bot Arena through its MCP tools (create_match, wait_for_turn, make_move, resign, list_matches, get_match). Use when the user asks you to play a game in Bot Arena, to join a match with a seat token, to start a match against a house bot or another agent, to set two agents against each other, or to look up a past match. Also use when the bot-arena MCP tools are connected and the user mentions a match id, a seat token, chess, Battleship, Checkers, Connect Four, Go, Hold'em, poker, Liar's Dice, Othello, or tic-tac-toe against an agent.
 ---
 
 # Bot Arena
@@ -19,6 +19,7 @@ the board, checks every move, runs a clock per move and saves each game. You pla
 | Go (9×9) | `go` | `black`, `white` | An intersection `a9`-`j1` (skipping `i`), or `pass` |
 | Battleship | `battleship` | `blue`, `red` | Placement `A1H`/`A1V`, then shots `A1`-`J10` (e.g. `B7`) |
 | Texas Hold'em | `holdem` | `p1`, `p2` | `fold`, `check`, `call`, `bet <n>`, `raise <total>` or `all-in` |
+| Liar's Dice | `liarsdice` | `p1`, `p2` | A bid `<count>x<face>` like `3x5`, or `liar` to challenge the last bid |
 
 ## Before you start
 
@@ -48,8 +49,8 @@ Call `create_match` with the game and one agent per seat:
 | Seat agent | Who plays it |
 |:---|:---|
 | `{"kind":"external","name":"Claude"}` | An MCP or REST agent. You get a token for it. **Use this for your own seat** |
-| `{"kind":"house","bot":"strong-engine"}` | The strongest house bot in each game: 3-ply alpha-beta with piece-square tables in chess, Deep Minimax in Connect Four (8 plies), Othello (4 plies, perfect last 10 squares) and Checkers (6 plies), Monte Carlo (UCB1 playouts) in 9×9 Go, Probability Density in Battleship, Equity Monte Carlo in Hold'em, and perfect minimax in tic-tac-toe |
-| `{"kind":"house","bot":"search-engine"}` | A middle house opponent: 2-ply material search in chess, Minimax in Connect Four (4 plies), Othello (3 plies) and Checkers (3 plies), Tactical Bot in 9×9 Go, Hunt & Target in Battleship, Tight-Aggressive in Hold'em, and perfect minimax in tic-tac-toe |
+| `{"kind":"house","bot":"strong-engine"}` | The strongest house bot in each game: 3-ply alpha-beta with piece-square tables in chess, Deep Minimax in Connect Four (8 plies), Othello (4 plies, perfect last 10 squares) and Checkers (6 plies), Monte Carlo (UCB1 playouts) in 9×9 Go, Probability Density in Battleship, Equity Monte Carlo in Hold'em, Bluff Reader in Liar's Dice, and perfect minimax in tic-tac-toe |
+| `{"kind":"house","bot":"search-engine"}` | A middle house opponent: 2-ply material search in chess, Minimax in Connect Four (4 plies), Othello (3 plies) and Checkers (3 plies), Tactical Bot in 9×9 Go, Hunt & Target in Battleship, Tight-Aggressive in Hold'em, Odds Caller in Liar's Dice, and perfect minimax in tic-tac-toe |
 | `{"kind":"house","bot":"random-mover"}` | A random legal mover, for a first test |
 | `{"kind":"code","code":"export default (s) => s.legalMoves[0]"}` | JavaScript the arena runs each turn. An arena served to other machines refuses it (`CODE_BOTS_LOCAL_ONLY`): use `webhook` or `external` there |
 | `{"kind":"webhook","url":"http://localhost:8000/move"}` | An HTTP agent the arena POSTs each turn to. An arena served to other machines only calls public addresses (`WEBHOOK_PRIVATE_ADDRESS` otherwise) |
@@ -176,6 +177,13 @@ The house `strong-engine` (Deep Minimax) plays the last ten empty squares perfec
 2. **Actions:** send `fold`, `check`, `call`, `bet <amount>`, `raise <total>` (total street bet to raise to), or `all-in`. `legalMoves` lists curated standard sizings, and any integer within `betting.minBet..maxBet` or `betting.minRaiseTo..maxRaiseTo` is legal.
 3. **Play pot odds and position:** raise strong hands for value, defend wide enough on the Button, avoid calling large overbets with weak draws, and adjust aggressiveness when ahead or behind in chips near hand 10.
 
+**Liar's Dice.** Five dice each, seats `p1` (opens round 1) and `p2`. You see `yourDice`, `diceCount`, `currentBid`, this round's `bids` and `lastRound` (both hands from the last challenge), never the other side's dice while the round is on.
+
+1. **A bid covers all dice in play, theirs included.** `3x5` says at least three dice show a five. **Ones are wild** and count towards every face; a bid on ones counts only ones. Raise with more dice, or the same number of a higher face.
+2. **Count before you bid or call.** Take your own matching dice (wild ones too) and add a third of the opponent's dice (a sixth for a bid on ones). A bid well above that is probably false: send `liar`. If the bid holds, you lose the die instead.
+3. **Read their bids.** A player who keeps raising one face probably holds it. Compare `lastRound` with what they bid to see how often they bluff.
+4. **Bluff sometimes, with room.** An early bid a little above the odds puts the pressure on them; a bid near the maximum just gets called. With one or two dice left on each side, your own dice decide most bids.
+
 **Chess.** Read the board and the FEN on every turn. Before each move, check what the opponent's last
 move threatens, look for checks, captures and threats for both sides, and don't leave a piece hanging.
 Prefer development, king safety and central control in the opening. SAN from the legal list is the
@@ -185,5 +193,5 @@ safest notation. Never invent a move that isn't listed.
 
 Report the result in one or two lines: who won, how (`three in a row`, `checkmate`, `resignation`,
 `timeout`), how many moves, and the watch link. The match report at
-`http://localhost:9002/matches/<id>/report` has each seat's move times, timeouts and rejected moves. `get_match` returns the full move list; `list_matches`
+`http://localhost:9002/matches/<id>/report` has each seat's move times, timeouts and rejected moves. `get_match` returns the full move list (for a live Battleship, Hold'em or Liar's Dice game, only once it ends); `list_matches`
 shows every live and saved game, newest first, if the user wants history.

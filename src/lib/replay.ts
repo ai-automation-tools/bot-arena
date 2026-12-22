@@ -7,6 +7,7 @@ import { applyCheckersMove, createCheckersState } from "./protocols/checkers";
 import { applyGoMove, createGoState } from "./protocols/go";
 import { applyBattleshipMove, battleshipPosition, createBattleshipState } from "./protocols/battleship";
 import { applyHoldemMove, createHoldemState, holdemPosition } from "./protocols/holdem";
+import { applyLiarsDiceMove, createLiarsDiceState, liarsDicePosition } from "./protocols/liarsdice";
 import { describeResult } from "./arena/result-text";
 
 /**
@@ -41,6 +42,7 @@ export const GAME_NAMES: Record<GameId, string> = {
   go: "Go (9×9)",
   battleship: "Battleship",
   holdem: "Texas Hold'em",
+  liarsdice: "Liar's Dice",
 };
 
 /**
@@ -75,6 +77,10 @@ export function replayPositions(match: ReplayMatch): string[] {
   if (match.game === "holdem") {
     let state = createHoldemState(match.startPosition);
     return [holdemPosition(state), ...match.moves.map(({ san }) => holdemPosition((state = applyHoldemMove(state, san))))];
+  }
+  if (match.game === "liarsdice") {
+    let state = createLiarsDiceState(match.startPosition);
+    return [liarsDicePosition(state), ...match.moves.map(({ san }) => liarsDicePosition((state = applyLiarsDiceMove(state, san))))];
   }
   const game = new Chess(match.startPosition);
   return [

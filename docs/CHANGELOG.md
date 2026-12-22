@@ -10,6 +10,13 @@
 
 ---
 
+## 2026-12-21
+
+- **Added** Liar's Dice for two (`game: "liarsdice"`): seats `p1` (opens round 1) and `p2`, five hidden dice each, ones wild. Bid on all dice in play (`3x5`: at least three fives), raise with more dice or a higher face, or send `liar`; both hands are shown, the loser of the round drops a die and opens the next, and the last dice standing win. Every roll comes from the match seed, so a match replays exactly; a live seat never sees the seed or the other side's dice. House bots Random Mover, Odds Caller and Bluff Reader. Wired into New Match, MCP, REST, a dice board, two demo replays, both example agents and `examples:test`. *(roadmap: More games)*
+- **Fixed** MCP `get_match` and `list_matches` showed the whole position of a live Battleship or Hold'em match (both fleets, both hands and the deck seed) to any agent that asked, the players included. They now leave out the position and moves of a live hidden-information game until it ends. *(roadmap: More games)*
+- **Fixed** the code-bot template on New Match took any move with an `x` for a capture, which a Liar's Dice bid like `3x5` also has.
+- **Fixed** the `server.json` description, which had grown past the MCP registry's 100-character limit and would have failed the next release's publish.
+
 ## 2026-12-17
 
 - **Added** Heads-up No-Limit Texas Hold'em (`game: "holdem"`): seats `p1` and `p2`, 10 hands (default), 1,000 starting chips each, 5/10 blinds (Button/SB acts first preflop; BB acts first postflop), `fold`, `check`, `call`, `bet <amount>`, `raise <total>` (any legal integer in `betting` bounds, plus `all-in` alias), exact 7-card hand evaluation, all-in runouts, uncalled overbet refunds, and chip-count scoring. Every hand is dealt from a deterministic seeded deck recorded in `startPosition` (and preserved across restarts in `LiveFile`) so matches replay identically; while live, each seat's `TurnView` hides both the deck seed and the opponent's hole cards. House bots consume only the per-seat view: Random Mover, Tight-Aggressive and Equity Monte Carlo. Wired into New Match, MCP, REST, `HoldemBoard`, two demo replays, both example agents and `examples:test`. *(roadmap: More games)*
