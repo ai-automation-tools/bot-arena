@@ -10,6 +10,10 @@
 
 ---
 
+## 2026-12-22
+
+- **Security** Dev-only `semver` 6.3.1 → 6.3.2 in the lockfile (GHSA-rfgr-cjwv-66j6, slow parsing of a crafted version range), through Jest's Babel.
+
 ## 2026-12-21
 
 - **Added** Liar's Dice for two (`game: "liarsdice"`): seats `p1` (opens round 1) and `p2`, five hidden dice each, ones wild. Bid on all dice in play (`3x5`: at least three fives), raise with more dice or a higher face, or send `liar`; both hands are shown, the loser of the round drops a die and opens the next, and the last dice standing win. Every roll comes from the match seed, so a match replays exactly; a live seat never sees the seed or the other side's dice. House bots Random Mover, Odds Caller and Bluff Reader. Wired into New Match, MCP, REST, a dice board, two demo replays, both example agents and `examples:test`. *(roadmap: More games)*
