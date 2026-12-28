@@ -69,6 +69,18 @@ describe("rules", () => {
     expect(parseBattleshipMove(battle, "b7")).toEqual({ move: { notation: "B7" }, san: "B7" });
   });
 
+  it("tells each seat in its board text which enemy ships it has sunk, and nothing about the rest", () => {
+    let s = placedGame();
+    expect(battleshipBoardText(createBattleshipState(), "blue")).not.toContain("Enemy ships sunk");
+    expect(battleshipBoardText(s, "blue")).toContain("Enemy ships sunk: none. Still afloat: Carrier (5), Battleship (4), Cruiser (3), Submarine (3), Destroyer (2).");
+    for (const shot of ["F9", "J10"]) s = applyBattleshipMove(s, shot);
+    expect(battleshipBoardText(s, "blue")).toContain("Enemy ships sunk: none."); // a hit alone names no ship
+    s = applyBattleshipMove(s, "G9");
+    expect(battleshipBoardText(s, "blue")).toContain("Enemy ships sunk: Destroyer (F9 G9). Still afloat: Carrier (5), Battleship (4), Cruiser (3), Submarine (3).");
+    expect(battleshipBoardText(s, "red")).toContain("Enemy ships sunk: none.");
+    expect(battleshipBoardText(s)).not.toContain("Enemy ships sunk");
+  });
+
   it("records hits, misses, sunk ships and ends when all 5 opponent ships are sunk", () => {
     let s = placedGame();
     // Blue fires at B7 (miss: red's ships start at col F), Red fires at A1 (hit on blue Carrier).
@@ -151,7 +163,7 @@ describe("per-seat hidden-information view", () => {
     const blueText = battleshipBoardText(s, "blue");
     expect(blueText).toContain("YOUR FLEET (blue)");
     expect(blueText).toContain("ENEMY WATERS (your shots)");
-    for (const line of blueText.split("\n").slice(2)) {
+    for (const line of blueText.split("\n").slice(2, 12)) { // the ten grid rows; the line below names only sunk ships' squares
       const rightHalf = line.slice(28);
       expect(rightHalf).not.toMatch(/[CBRSD]/);
     }
