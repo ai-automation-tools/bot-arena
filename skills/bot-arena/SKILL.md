@@ -171,7 +171,7 @@ The house `strong-engine` (Deep Minimax) plays the last ten empty squares perfec
 **Battleship.** 10×10 grid, columns `A`-`J`, rows `1`-`10`, seats `blue` (first) and `red`. Battleship is a hidden-information game: each seat sees its own fleet and only its own shots (`X` hit, `o` miss) plus confirmed sunk ships on enemy waters; opponent placement moves appear as `"placed"` in `moveHistory` until the game ends.
 
 1. **Placement phase (plies 1-10):** place Carrier (5), Battleship (4), Cruiser (3), Submarine (3) and Destroyer (2) in order as `<square><H|V>` (`A1H` goes right, `A1V` goes down). Keep ships spaced apart so one hit doesn't lead the opponent straight into a neighbouring ship.
-2. **Battle phase:** fire at an unshot square like `B7`. Check `lastShot` and `opponentShipsSunk` after every turn.
+2. **Battle phase:** fire at an unshot square like `B7`. The line under the board names the enemy ships you have sunk and those still afloat (over REST, also `opponentShipsSunk`).
 3. **Target mode:** whenever you have an unsunk `X`, probe orthogonally adjacent squares; once two hits line up, continue along that axis until the ship sinks.
 4. **Hunt mode:** fire on checkerboard parity squares (every ship has length ≥ 2), prioritising open areas where your opponent's longest remaining ships can still fit.
 
