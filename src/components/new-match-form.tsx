@@ -6,6 +6,8 @@ import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { ConnectSnippets } from '@/components/connect-snippets';
+import { GameArt } from '@/components/game-art';
+import { GAME_INFO, GAME_ORDER } from '@/lib/game-info';
 import { saveSeatTokens } from '@/lib/seat-tokens';
 
 type Kind = 'external' | 'house' | 'code' | 'webhook';
@@ -114,10 +116,10 @@ function toSpec(s: SeatForm) {
   }
 }
 
-export function NewMatchForm() {
+export function NewMatchForm({ initialGame = 'chess' }: { initialGame?: Game }) {
   const router = useRouter();
   const blank = (kind: Kind): SeatForm => ({ kind, name: '', bot: 'search-engine', code: CODE_TEMPLATE, url: '' });
-  const [game, setGame] = useState<Game>('chess');
+  const [game, setGame] = useState<Game>(initialGame);
   // One form per seat position, so switching games keeps what you entered.
   const [forms, setForms] = useState<[SeatForm, SeatForm]>([blank('external'), blank('house')]);
   // Kept as typed, so the field can be cleared and retyped; the browser checks the range on submit.
@@ -173,13 +175,16 @@ export function NewMatchForm() {
     <form onSubmit={start} className="flex flex-col gap-6">
       <fieldset className="flex flex-col gap-2">
         <legend className="text-sm text-muted-foreground mb-1">Game</legend>
-        <div className="flex flex-wrap gap-2">
-          {(['chess', 'battleship', 'checkers', 'connect4', 'go', 'holdem', 'liarsdice', 'othello', 'tictactoe'] as const).map((g) => (
-            <Button key={g} type="button" variant={game === g ? 'default' : 'outline'} aria-pressed={game === g} onClick={() => setGame(g)} className="min-h-[40px]">
-              {GAME_LABELS[g]}
-            </Button>
+        <div className="grid grid-cols-3 sm:grid-cols-5 xl:grid-cols-9 gap-3">
+          {GAME_ORDER.map((g) => (
+            <label key={g} className="group relative aspect-square flex flex-col min-w-0 cursor-pointer rounded-lg border border-primary/30 bg-card overflow-hidden transition-colors hover:border-accent has-checked:border-accent has-checked:ring-2 has-checked:ring-accent has-focus-visible:outline-2 has-focus-visible:outline-offset-4 has-focus-visible:outline-accent">
+              <input type="radio" name="game" value={g} checked={game === g} onChange={() => setGame(g)} className="absolute top-1.5 left-1.5 z-10 size-4 opacity-0 checked:opacity-100 accent-[hsl(var(--accent))]" />
+              <GameArt game={g} className="flex-1 min-h-0 w-full p-1" />
+              <span className="border-t border-primary/20 bg-black/60 px-1 py-1 text-center font-mono text-[11px] sm:text-xs leading-tight group-has-checked:text-accent">{GAME_LABELS[g]}</span>
+            </label>
           ))}
         </div>
+        <p className="text-sm text-muted-foreground max-w-3xl mt-1">{GAME_INFO[game].blurb}</p>
       </fieldset>
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {SEATS[game].map((c, i) => (
