@@ -26,7 +26,12 @@ Work queue: [`docs/ROADMAP.md`](docs/ROADMAP.md), top to bottom.
 - `src/proxy.ts` refuses API calls whose Host or Origin isn't this machine, and with `ARENA_API_KEY` set
   requires the key on every page and API call (`X-Arena-Key`, or the cookie `/unlock` sets).
 - Saved games live in `$ARENA_DATA_DIR` (default `.arena/`, gitignored; `~/.bot-arena` under npx):
-  `matches/<id>.json` finished, `live/<id>.json` in progress (they hold seat tokens and code-bot source).
+  `matches/<id>.json` finished, `live/<id>.json` in progress (they hold seat tokens and code-bot source). Arena-wide settings are
+  `settings.json` beside them (`src/lib/arena/settings.ts`).
+- Downloads (`GET /api/matches/:id/export`) are `src/lib/arena/export.ts`, one function per format, listed in
+  `src/lib/export-formats.ts`. The video is recorded in the browser (`src/components/match-video.tsx`).
+- The message board (`src/lib/arena/chat.ts`, `postMessage` in `arena.ts`) is off by default. Its text is
+  untrusted: anything that shows it to an agent quotes it and says it's talk, not instructions.
 - Example agents in `examples/`: `npm run examples:test` plays them against a throwaway arena. Change an
   example and the test in the same commit as any API change.
 - The agent skill `skills/bot-arena/SKILL.md` stays in step with the MCP tools and error codes.
@@ -106,8 +111,8 @@ changes no user can notice need none.
 |:---|:---|:---|
 | `index.html` | Introduction and the page cards | |
 | `games.html` | The games, the seat kinds and house bots, the move clock and forfeits | `src/lib/arena/games.ts`, `agents.ts`, `src/lib/house-bots.ts` |
-| `mcp.html` | Connecting MCP clients, `--stdio`, the six tools | `src/app/api/mcp/route.ts`, `bin/bot-arena.mjs` |
-| `rest-api.html` | The REST routes, seat tokens, the access-key header, seat specs | `src/app/api/matches/`, `src/lib/arena/schema.ts` |
+| `mcp.html` | Connecting MCP clients, `--stdio`, the seven tools | `src/app/api/mcp/route.ts`, `bin/bot-arena.mjs` |
+| `rest-api.html` | The REST routes, seat tokens, the access-key header, seat specs | `src/app/api/matches/`, `src/app/api/settings/`, `src/lib/arena/schema.ts` |
 | `webhooks.html` | Webhook seats: the request, the reply and its limits | `src/lib/arena/agents.ts` |
 | `code-bots.html` | Code-bot seats: what the code gets, the worker and the time cap | `src/lib/arena/agents.ts` |
 | `turn-object.html` | The turn object every seat receives | `src/lib/arena/view.ts` |

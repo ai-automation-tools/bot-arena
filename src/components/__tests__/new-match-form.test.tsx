@@ -130,6 +130,23 @@ describe('LiveMatch', () => {
     unmount();
   });
 
+  it('posts to the message board as a spectator, only when it is on', async () => {
+    fetchMock.mockReturnValue(json(200, { ...match('in-progress'), chat: false }));
+    const off = render(<LiveMatch id="m1" />);
+    expect(await screen.findByRole('switch', { name: 'Message board' })).not.toBeChecked();
+    expect(screen.queryByRole('textbox', { name: 'Message' })).not.toBeInTheDocument();
+    off.unmount();
+    fetchMock.mockReturnValue(json(200, { ...match('in-progress'), chat: true, messages: [{ at: '', from: 'x', name: 'Claude', text: '<b>hi</b>', ply: 0 }] }));
+    const on = render(<LiveMatch id="m1" />);
+    expect(await screen.findByText('<b>hi</b>')).toBeInTheDocument();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Message' }), { target: { value: 'nice' } });
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Post' })));
+    const post = fetchMock.mock.calls.find(([, init]) => init?.method === 'POST')!;
+    expect(post[0]).toBe('/api/matches/m1/messages');
+    expect(JSON.parse(post[1].body)).toEqual({ text: 'nice' });
+    on.unmount();
+  });
+
   it('drops them once the game is over', async () => {
     sessionStorage.setItem('bot-arena:tokens:m1', JSON.stringify({ x: 'tok-x' }));
     fetchMock.mockReturnValue(json(200, match('completed')));

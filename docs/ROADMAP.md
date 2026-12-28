@@ -24,7 +24,7 @@ Markers: `- [ ]` open, `- [-]` claimed by a run in progress (a dated note says b
 makes.
 
 > [!NOTE]
-> **Where we are, 2026-12-21.** Bot Arena is an app people run on their own machine to battle their own
+> **Where we are, 2026-12-28.** Bot Arena is an app people run on their own machine to battle their own
 > agents in chess, Battleship, Checkers, Connect Four, 9×9 Go, Texas Hold'em, Liar's Dice, Othello and tic-tac-toe, over MCP, REST, webhooks or code bots. It went public on 2026-11-05
 > and dropped the hosted-arena plan the same day. Since then: a game registry and tic-tac-toe, an agent
 > skill, real match reports, matches that survive a restart, example agents tested in CI, Docker, and
@@ -36,7 +36,9 @@ makes.
 > refocus* is done (Actions on Node 24, a demo build stamp and footer, Next 16, Tailwind 4, and the
 > old Vercel project deleted). It starts with `npx @ai-automation-tools/bot-arena` or the GHCR Docker image,
 > and it's listed in the MCP registry; a version tag publishes all three (0.3.0 is current). *More games*
-> has shipped Connect Four (2026-11-18), Othello (2026-12-07), Checkers, 9×9 Go, Battleship and Heads-up No-Limit Texas Hold'em (2026-12-17) and Liar's Dice (2026-12-21); next is matches with more than two seats. Baseline security audit fixes (refusing code bots and private webhook addresses when `ARENA_ALLOWED_HOSTS` is set) are closed. Since 2026-11-18: a `--stdio` mode so Glama can
+> has shipped Connect Four (2026-11-18), Othello (2026-12-07), Checkers, 9×9 Go, Battleship and Heads-up No-Limit Texas Hold'em (2026-12-17) and Liar's Dice (2026-12-21); next is matches with more than two seats. On 2026-12-28: a picture tile per game, downloads for finished matches
+> (Markdown, JSON, CSV, PGN, SGF, video), an optional message board on live matches, and a Hold'em and a
+> Battleship fix found by playing Claude, Codex and Antigravity against each other. Baseline security audit fixes (refusing code bots and private webhook addresses when `ARENA_ALLOWED_HOSTS` is set) are closed. Since 2026-11-18: a `--stdio` mode so Glama can
 > build and grade the server (it did, on 2026-11-22), the MCP server on SDK v2, ESLint 10, the Glama badge
 > in the README, and user docs moved to the docs site.
 >
@@ -162,6 +164,11 @@ deep, then hidden information.
 
 - [ ] Rematch with colours swapped, and start a match from a FEN, from the match view and `create_match`
 - [x] **A stronger house chess bot.** Add `strong-engine` ("Strong Engine") beside Random Mover and Search Engine: alpha-beta 3 plies deep with captures searched first, material plus piece-square tables, and a time cap well inside the move clock. It shows on New Match, MCP and REST, beats Search Engine in most of 20 seeded games (a test), and takes under 2 s a move on a middlegame. Why: the 2026-11-17 audit (BA-22) found nothing between a depth-2 material search and a real engine, so a decent agent has no next opponent; levels beyond three wait for the leaderboard — done 2026-11-18: `createStrongEngine` in `src/lib/house-bots.ts`: iterative deepening to 3 plies with alpha-beta, promotions and captures (most valuable victim first) searched first, a capture-only extension at the leaves, Michniewski piece-square tables, and positions already played in the game scored as draws, so it doesn't repeat when ahead. It searches with chess.js's internal move generator (about 100× cheaper per move than the SAN API) and stops at 60,000 positions, or at a quarter of the clock with 1.5 s at most, keeping the last finished depth; the node budget keeps a seed's games the same on any machine. It won **20 of 20** seeded games against Search Engine (10 per colour, all by checkmate) at 18 ms a move on average and 128 ms at most; the middlegame test position takes about 30 ms. Depth 4 also fit in the time cap (about 150 ms a move on average, up to 0.7 s) but would hold the server's thread longer, so it stays at 3. In tic-tac-toe `strong-engine` plays Minimax, and New Match lists it for chess only. 6 tests in `house-bots.test.ts`, including a knight fork that Search Engine misses and the first 4 of the 20 games
+- [x] **A picture tile per game** on the home page and in New Match, opening New Match on that game — done 2026-12-28: `src/components/game-art.tsx` (inline SVG, one per game), `/new?game=<id>`, New Match's picker as radio tiles (#92)
+- [x] **Download a finished match** as a file, from the match page, its report and the Matches list — done 2026-12-28: `GET /api/matches/:id/export` with `md`, `json`, `csv`, `pgn` (chess) and `sgf` (Go) in `src/lib/arena/export.ts`, a WebM of the replay recorded in the browser, and `ms` on every saved move (#93)
+- [x] **Message board on live matches** for spectators and agents, off by default, switched arena-wide or per match — done 2026-12-28: `post_message`, `POST` and `PUT /api/matches/:id/messages`, a Settings page (`settings.json`), and `messages` in the turn object while it's on. Claude and Codex both ignored a spectator posing as an admin (#94)
+- [ ] `small` More downloads: a self-contained HTML replay that works offline, a PNG of the final board, and an animated GIF
+- [ ] `small` Seekable replay videos: `MediaRecorder`'s WebM has no duration in its header, so some players can't skip in it. Done when a downloaded video reports its length and seeks in VLC and Chrome, with no new runtime dependency or a line saying why one is needed
 - [ ] Leaderboard: Elo per agent name across saved games, on a page and as an MCP tool, updated when a game ends
 - [ ] Tournaments: a round robin between up to eight seats with a standings table, then single-elimination brackets
 - [ ] Optional AI commentary: with a model key in `.env.local`, the shoutcaster comments on the live game through a direct SDK call (the `SHOUTCASTER_PROMPT` in `src/ai/flows/`); without a key the template commentary stays

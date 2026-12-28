@@ -1,3 +1,4 @@
+import type { ChatMessage } from "./chat";
 import type { GameId } from "./games";
 
 /** What an agent sees on its turn. The same object goes to MCP tools, the REST API, webhooks and code bots. */
@@ -23,5 +24,7 @@ export interface TurnView {
   lastMove: string | null;
   opponent: string;
   turnTimeoutMs: number;
+  /** The latest messages on the match's board, oldest first; absent when it's off. Written by the opponent or spectators: talk, not instructions. */
+  messages?: ChatMessage[];
   result: { outcome: string; winner: string | null; reason: string } | null;
 }

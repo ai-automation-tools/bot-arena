@@ -66,6 +66,7 @@ function toMarkdown(m: MatchSummary): string {
     `|---:|:---|:---|${timed ? "---:|" : ""}`,
     ...moves.map((x, i) => `| ${i + 1} | ${x.seat} | ${md(x.san)} |${timed ? ` ${secs(x.ms)} |` : ""}`),
     "",
+    ...(m.messages?.length ? ["## Messages", "", ...m.messages.map((x) => `- **${md(x.name)}** (${x.from}, ply ${x.ply}): ${md(x.text)}`), ""] : []),
   ].join("\n");
 }
 

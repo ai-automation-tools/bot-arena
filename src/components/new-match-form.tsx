@@ -116,7 +116,7 @@ function toSpec(s: SeatForm) {
   }
 }
 
-export function NewMatchForm({ initialGame = 'chess' }: { initialGame?: Game }) {
+export function NewMatchForm({ initialGame = 'chess', chatDefault = false }: { initialGame?: Game; chatDefault?: boolean }) {
   const router = useRouter();
   const blank = (kind: Kind): SeatForm => ({ kind, name: '', bot: 'search-engine', code: CODE_TEMPLATE, url: '' });
   const [game, setGame] = useState<Game>(initialGame);
@@ -124,6 +124,7 @@ export function NewMatchForm({ initialGame = 'chess' }: { initialGame?: Game }) 
   const [forms, setForms] = useState<[SeatForm, SeatForm]>([blank('external'), blank('house')]);
   // Kept as typed, so the field can be cleared and retyped; the browser checks the range on submit.
   const [timeoutS, setTimeoutS] = useState('120');
+  const [chat, setChat] = useState(chatDefault);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [created, setCreated] = useState<{ id: string; tokens: Record<string, string> } | null>(null);
@@ -136,7 +137,7 @@ export function NewMatchForm({ initialGame = 'chess' }: { initialGame?: Game }) 
       const res = await fetch('/api/matches', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ game, [SEATS[game][0]]: toSpec(forms[0]), [SEATS[game][1]]: toSpec(forms[1]), turnTimeoutMs: Number(timeoutS) * 1000 }),
+        body: JSON.stringify({ game, [SEATS[game][0]]: toSpec(forms[0]), [SEATS[game][1]]: toSpec(forms[1]), turnTimeoutMs: Number(timeoutS) * 1000, chat }),
       });
       const body = await res.json();
       if (!res.ok) throw new Error(body.details?.map((d: { path: string[]; message: string }) => `${d.path.join('.')}: ${d.message}`).join('; ') || body.error);
@@ -196,6 +197,10 @@ export function NewMatchForm({ initialGame = 'chess' }: { initialGame?: Game }) 
           <label htmlFor="timeout" className="text-sm text-muted-foreground">Seconds per move</label>
           <input id="timeout" type="number" inputMode="numeric" required min={1} max={3600} step={1} className={`${field} w-32 user-invalid:border-destructive`} value={timeoutS} onChange={(e) => setTimeoutS(e.target.value)} />
         </div>
+        <label className="flex min-h-[40px] items-center gap-2 font-mono text-sm">
+          <input type="checkbox" role="switch" className="size-5 accent-[hsl(var(--accent))]" checked={chat} onChange={(e) => setChat(e.target.checked)} />
+          Message board
+        </label>
         <Button type="submit" disabled={busy} className="bg-accent text-accent-foreground hover:bg-accent/80 min-h-[40px]">
           {busy ? 'Starting…' : 'Start match'}
         </Button>

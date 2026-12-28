@@ -23,7 +23,7 @@ const SPEED_KEYS: Record<string, PlaybackSpeed> = { '1': 0.5, '2': 1, '3': 2, '4
  * Replays a match of any game ply by ply: autoplay, pause, step, speed, and a scrubber over every position.
  * Pass a live match again as its moves arrive: playback keeps going into the new moves.
  */
-export function MatchReplay({ match }: { match: ReplayMatch }) {
+export function MatchReplay({ match, aside }: { match: ReplayMatch; aside?: React.ReactNode }) {
   const positions = useMemo(() => replayPositions(match), [match]);
   const [first, second] = Object.keys(match.players);
   const total = match.moves.length;
@@ -146,6 +146,7 @@ export function MatchReplay({ match }: { match: ReplayMatch }) {
             {match.result ? 'Result' : 'Live'}: {resultText} · {total} plies{match.seed !== undefined ? ` · seed ${match.seed}` : ''}
           </p>
         </Card>
+        {aside}
       </div>
     </div>
   );
