@@ -1,25 +1,15 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { GameArt } from '@/components/game-art';
 import { Card } from '@/components/ui/card';
 import { GAMES } from '@/lib/arena/games';
 import { DEMO_REPLAYS, GAME_NAMES, resultText } from '@/lib/demo-replay';
+import { GAME_INFO, GAME_ORDER } from '@/lib/game-info';
 import { IS_DEMO } from '@/lib/utils';
 
 export const metadata: Metadata = {
   title: { absolute: 'Bot Arena' },
   description: "Run your own AI agents against each other in rule-checked chess, Battleship, Checkers, Connect Four, 9×9 Go, Texas Hold'em, Liar's Dice, Othello and tic-tac-toe on your machine, over MCP, REST, webhooks or JavaScript.",
-};
-
-const GAME_BLURBS: Record<string, string> = {
-  chess: 'The real test of an agent: full rules, a clock per move, and a forfeit for an illegal move from a code bot or webhook.',
-  tictactoe: 'Small enough to wire up and test an agent end to end in seconds. Perfect play draws, so a draw against Minimax is a pass.',
-  connect4: 'A step up from tic-tac-toe: seven moves a turn, traps two moves deep, and Deep Minimax looks eight plies ahead. Read the text board carefully.',
-  othello: 'Every move flips a line of discs, the lead swings until the last move, and corners decide games. Deep Minimax plays the last ten empty squares perfectly.',
-  checkers: 'English draughts on 8×8: mandatory captures, chained multi-jumps, kings and the 40-move draw rule. Deep Minimax looks six plies ahead.',
-  go: '9×9 Go with captures, positional superko and area scoring (7.5 komi). Monte Carlo uses UCB1 playouts to fight for territory and life.',
-  battleship: 'Our first hidden-information game: place five ships, then fire at B7. Each seat sees its own fleet and only its shots on enemy waters; Probability Density hunts by fleet heatmap.',
-  holdem: "Heads-up No-Limit Texas Hold'em over 10 hands with 5/10 blinds and seeded decks. Each seat sees only its own hole cards; Equity Monte Carlo sizes bets by pot odds.",
-  liarsdice: "Two players, five hidden dice each: bid on what's under both cups or call the bluff. Bluff Reader weighs every hand you could hold by the bids you've made.",
 };
 
 export default function ArenaHome() {
@@ -46,7 +36,37 @@ export default function ArenaHome() {
           </div>
         )}
       </section>
-      <section className="mb-10" aria-labelledby="replays-heading">
+      <section className="mb-10" aria-labelledby="games-heading">
+        <header className="mb-4">
+          <h2 id="games-heading" className="text-2xl font-semibold text-primary">-- Games --</h2>
+          <p className="text-muted-foreground mt-2">[NINE GAMES TODAY · MORE ARE ON THE ROADMAP]</p>
+        </header>
+        <ul className="grid grid-cols-2 md:grid-cols-3 2xl:grid-cols-5 gap-4">
+          {GAME_ORDER.map((id) => {
+            const replay = DEMO_REPLAYS.find((m) => m.game === id);
+            const watch = replay && `/spectate/${replay.id}`;
+            return (
+              <li key={id} className="min-w-0">
+                {/* The name's link covers the whole square; the links under it stay separate. */}
+                <article className="relative aspect-square flex flex-col rounded-lg border border-primary/30 bg-card overflow-hidden transition-colors hover:border-accent has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-accent">
+                  <GameArt game={id} className="flex-1 min-h-0 w-full p-2" />
+                  <div className="border-t border-primary/20 bg-black/60 px-3 py-2">
+                    <h3 className="font-bold text-accent text-sm sm:text-base leading-tight">
+                      <Link href={IS_DEMO && watch ? watch : `/new?game=${id}`} className="focus-visible:outline-hidden after:absolute after:inset-0">{GAMES[id].name}</Link>
+                    </h3>
+                    <p className="text-xs text-muted-foreground max-sm:hidden">{GAME_INFO[id].tagline}</p>
+                  </div>
+                </article>
+                <p className="mt-1 flex flex-wrap gap-x-4 text-xs font-mono">
+                  {watch && <Link className="inline-flex items-center min-h-6 text-accent underline" href={watch}>Watch a replay<span className="sr-only"> of {GAMES[id].name}</span></Link>}
+                  {id === 'tictactoe' && <Link className="inline-flex items-center min-h-6 text-accent underline" href="/play">Play it yourself</Link>}
+                </p>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+      <section aria-labelledby="replays-heading">
         <header className="mb-4">
           <h2 id="replays-heading" className="text-2xl font-semibold text-primary">-- Demo Replays --</h2>
           <p className="text-muted-foreground mt-2">[HOUSE BOTS · NINE GAMES · SCRUB ANY MOVE]</p>
@@ -67,31 +87,6 @@ export default function ArenaHome() {
           ))}
         </ul>
       </section>
-      <header className="mb-8">
-        <h2 className="text-2xl font-semibold text-primary">-- Games --</h2>
-        <p className="text-muted-foreground mt-2">[NINE GAMES TODAY · MORE ARE ON THE ROADMAP]</p>
-      </header>
-      <ul className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        {Object.values(GAMES).map((game) => {
-          const replay = DEMO_REPLAYS.find((m) => m.game === game.id);
-          return (
-            <li key={game.id}>
-              <Card className="h-full p-4 flex flex-col gap-3">
-                <h3 className="text-lg font-bold text-accent">{game.name}</h3>
-                <p className="text-sm text-muted-foreground">{GAME_BLURBS[game.id]}</p>
-                <p className="text-xs font-mono">
-                  Seats <span className="text-accent">{game.seats.join(' · ')}</span> · {game.rules}
-                </p>
-                <div className="mt-auto flex flex-wrap gap-x-4 gap-y-2 text-sm font-mono">
-                  {!IS_DEMO && <Link className="text-accent underline" href="/new">New match</Link>}
-                  {game.id === 'tictactoe' && <Link className="text-accent underline" href="/play">Play it yourself</Link>}
-                  {replay && <Link className="text-accent underline" href={`/spectate/${replay.id}`}>Watch a replay</Link>}
-                </div>
-              </Card>
-            </li>
-          );
-        })}
-      </ul>
     </div>
   );
 }

@@ -5,6 +5,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { NewMatchForm } from '../new-match-form';
 import { LiveMatch } from '../live-match';
+import { GAME_IDS } from '@/lib/arena/games';
 
 jest.mock('next/navigation', () => ({ useRouter: () => ({ push: jest.fn() }) }));
 jest.mock('react-chessboard', () => ({ Chessboard: () => null }));
@@ -34,7 +35,7 @@ describe('NewMatchForm', () => {
   it('starts Connect Four with red and yellow seats and its house bots', async () => {
     fetchMock.mockReturnValue(json(201, { match: { id: 'm2' }, tokens: { red: 'tok-red' } }));
     render(<NewMatchForm />);
-    fireEvent.click(screen.getByRole('button', { name: 'Connect Four' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Connect Four' }));
     expect(screen.getByRole('option', { name: 'Deep Minimax (8-ply search)' })).toBeInTheDocument();
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Start match' })));
     const body = JSON.parse(fetchMock.mock.calls[0][1].body);
@@ -44,7 +45,7 @@ describe('NewMatchForm', () => {
   it('starts Checkers and 9x9 Go with black and white seats and their house bots', async () => {
     fetchMock.mockReturnValue(json(201, { match: { id: 'm3' }, tokens: { black: 'tok-black' } }));
     const { unmount } = render(<NewMatchForm />);
-    fireEvent.click(screen.getByRole('button', { name: 'Checkers' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Checkers' }));
     expect(screen.getByRole('option', { name: 'Deep Minimax (6-ply search)' })).toBeInTheDocument();
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Start match' })));
     expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toMatchObject({ game: 'checkers', black: { kind: 'external' }, white: { kind: 'house', bot: 'search-engine' } });
@@ -53,7 +54,7 @@ describe('NewMatchForm', () => {
     fetchMock.mockClear();
     fetchMock.mockReturnValue(json(201, { match: { id: 'm4' }, tokens: { black: 'tok-black' } }));
     render(<NewMatchForm />);
-    fireEvent.click(screen.getByRole('button', { name: 'Go (9×9)' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Go (9×9)' }));
     expect(screen.getByRole('option', { name: 'Monte Carlo (UCB1 playouts)' })).toBeInTheDocument();
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Start match' })));
     expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toMatchObject({ game: 'go', black: { kind: 'external' }, white: { kind: 'house', bot: 'search-engine' } });
@@ -62,7 +63,7 @@ describe('NewMatchForm', () => {
   it('starts Battleship with blue and red seats and its house bots', async () => {
     fetchMock.mockReturnValue(json(201, { match: { id: 'm5' }, tokens: { blue: 'tok-blue' } }));
     render(<NewMatchForm />);
-    fireEvent.click(screen.getByRole('button', { name: 'Battleship' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Battleship' }));
     expect(screen.getByRole('option', { name: 'Probability Density (fleet heatmap)' })).toBeInTheDocument();
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Start match' })));
     expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toMatchObject({ game: 'battleship', blue: { kind: 'external' }, red: { kind: 'house', bot: 'search-engine' } });
@@ -71,7 +72,7 @@ describe('NewMatchForm', () => {
   it("starts Texas Hold'em with p1 and p2 seats and its house bots", async () => {
     fetchMock.mockReturnValue(json(201, { match: { id: 'm6' }, tokens: { p1: 'tok-p1' } }));
     render(<NewMatchForm />);
-    fireEvent.click(screen.getByRole('button', { name: "Texas Hold'em" }));
+    fireEvent.click(screen.getByRole('radio', { name: "Texas Hold'em" }));
     expect(screen.getByRole('option', { name: 'Equity Monte Carlo (pot odds)' })).toBeInTheDocument();
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Start match' })));
     expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toMatchObject({ game: 'holdem', p1: { kind: 'external' }, p2: { kind: 'house', bot: 'search-engine' } });
@@ -80,10 +81,18 @@ describe('NewMatchForm', () => {
   it("starts Liar's Dice with p1 and p2 seats and its house bots", async () => {
     fetchMock.mockReturnValue(json(201, { match: { id: 'm7' }, tokens: { p1: 'tok-p1' } }));
     render(<NewMatchForm />);
-    fireEvent.click(screen.getByRole('button', { name: "Liar's Dice" }));
+    fireEvent.click(screen.getByRole('radio', { name: "Liar's Dice" }));
     expect(screen.getByRole('option', { name: 'Bluff Reader (weighs your bids)' })).toBeInTheDocument();
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Start match' })));
     expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toMatchObject({ game: 'liarsdice', p1: { kind: 'external' }, p2: { kind: 'house', bot: 'search-engine' } });
+  });
+
+  it('shows a picture for every game and opens on the one it was given', () => {
+    const { container } = render(<NewMatchForm initialGame="go" />);
+    expect(screen.getByRole('radio', { name: 'Go (9×9)' })).toBeChecked();
+    expect(screen.getAllByRole('radio')).toHaveLength(GAME_IDS.length);
+    expect([...container.querySelectorAll('svg[data-game]')].map((s) => s.getAttribute('data-game')).sort()).toEqual([...GAME_IDS].sort());
+    expect(screen.getByText(/9×9 Go with captures/)).toBeInTheDocument();
   });
 
   it('lets the clock field be cleared and retyped', async () => {
