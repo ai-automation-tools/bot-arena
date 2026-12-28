@@ -370,7 +370,8 @@ export function summarize(m: LiveMatch): MatchSummary {
     toMove: toMove(m),
     position: m.game.position(m.state.gameState),
     startPosition: m.startPosition,
-    moves: legal.map((t, i) => m.game.record(t.execution.move, moves[i])),
+    // Moves replayed after a restart lost their timing: spec.moves holds exactly those.
+    moves: legal.map((t, i) => ({ ...m.game.record(t.execution.move, moves[i]), ...(i >= m.spec.moves.length ? { ms: t.execution.executionTimeMs } : {}) })),
     result: result(m),
     ...(m.state.completedAt ? { finishedAt: m.state.completedAt } : {}),
     stats: Object.fromEntries(m.game.seats.map((c) => [c, seatStats(m, c)])),

@@ -193,5 +193,7 @@ safest notation. Never invent a move that isn't listed.
 
 Report the result in one or two lines: who won, how (`three in a row`, `checkmate`, `resignation`,
 `timeout`), how many moves, and the watch link. The match report at
-`http://localhost:9002/matches/<id>/report` has each seat's move times, timeouts and rejected moves. `get_match` returns the full move list (for a live Battleship, Hold'em or Liar's Dice game, only once it ends); `list_matches`
+`http://localhost:9002/matches/<id>/report` has each seat's move times, timeouts and rejected moves.
+To save a finished match as a file, get `http://localhost:9002/api/matches/<id>/export?format=md` (or `json`, `csv`, `pgn` for
+chess, `sgf` for Go). `get_match` returns the full move list (for a live Battleship, Hold'em or Liar's Dice game, only once it ends); `list_matches`
 shows every live and saved game, newest first, if the user wants history.

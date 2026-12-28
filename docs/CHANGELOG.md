@@ -12,6 +12,7 @@
 
 ## 2026-12-28
 
+- **Added** downloads for finished matches, on the match page, the report and the Matches list: Markdown, JSON, CSV, PGN (chess) and SGF (Go), from the new `GET /api/matches/:id/export?format=...`. The match page also records the replay to a video file, in the browser. Saved moves now carry `ms`, the thinking time of each.
 - **Changed** Every game has a square tile with a picture of its board, on the home page and in New Match. A home-page tile opens New Match on that game (`/new?game=go`), and the games now come before the demo replays.
 - **Fixed** Hold'em: after the small blind limps, the big blind's `legalMoves` now include raises, and `all-in` is accepted. Before, only `check` was listed, and the house bots never raised there. *(roadmap: More games)*
 - **Changed** the MCP tools' text: `make_move` no longer promises a reply when the move ended the game, `wait_for_turn` counts the moves ("Moves played (3): ..."), and a result reads "o wins on time" instead of "Bot error: timeout".

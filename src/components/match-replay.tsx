@@ -90,35 +90,7 @@ export function MatchReplay({ match }: { match: ReplayMatch }) {
           </span>
         </div>
         <div className="w-full max-w-[600px] mx-auto" data-testid="replay-board" data-position={positions[ply]} inert>
-          {match.game === 'tictactoe' ? (
-            <TttBoard board={positions[ply]} highlight={lastMove?.san} />
-          ) : match.game === 'othello' ? (
-            <OthelloBoard board={positions[ply]} highlight={lastMove?.san} />
-          ) : match.game === 'checkers' ? (
-            <CheckersBoard board={positions[ply]} highlight={lastMove?.san} />
-          ) : match.game === 'go' ? (
-            <GoBoard board={positions[ply]} highlight={lastMove?.san} />
-          ) : match.game === 'battleship' ? (
-            <BattleshipBoard board={positions[ply]} ply={ply} highlight={lastMove?.san} />
-          ) : match.game === 'holdem' ? (
-            <HoldemBoard board={positions[ply]} />
-          ) : match.game === 'liarsdice' ? (
-            <LiarsDiceBoard board={positions[ply]} />
-          ) : match.game === 'connect4' ? (
-            // The disc that just landed: the one cell that differs from the previous position.
-            <C4Board board={positions[ply]} highlight={ply > 0 ? [...positions[ply]].findIndex((c, i) => c !== positions[ply - 1][i]) : undefined} />
-          ) : (
-            <Chessboard
-              options={{
-                position: positions[ply],
-                allowDragging: false,
-                boardOrientation: 'white',
-                squareStyles: lastMove?.from && lastMove.to
-                  ? { [lastMove.from]: { background: 'rgba(163,230,53,.35)' }, [lastMove.to]: { background: 'rgba(163,230,53,.55)' } }
-                  : {},
-              }}
-            />
-          )}
+          <ReplayBoard match={match} positions={positions} ply={ply} />
         </div>
         <div className="font-mono text-sm"><span className="text-muted-foreground">{first.toUpperCase()}</span> {match.players[first].name}</div>
         <div className="flex items-center gap-3">
@@ -176,5 +148,40 @@ export function MatchReplay({ match }: { match: ReplayMatch }) {
         </Card>
       </div>
     </div>
+  );
+}
+
+/** The board after `ply` moves, whatever the game. `still` turns piece animation off, for video frames. */
+export function ReplayBoard({ match, positions, ply, still }: { match: ReplayMatch; positions: string[]; ply: number; still?: boolean }) {
+  const lastMove = ply > 0 ? match.moves[ply - 1] : undefined;
+  return match.game === 'tictactoe' ? (
+    <TttBoard board={positions[ply]} highlight={lastMove?.san} />
+  ) : match.game === 'othello' ? (
+    <OthelloBoard board={positions[ply]} highlight={lastMove?.san} />
+  ) : match.game === 'checkers' ? (
+    <CheckersBoard board={positions[ply]} highlight={lastMove?.san} />
+  ) : match.game === 'go' ? (
+    <GoBoard board={positions[ply]} highlight={lastMove?.san} />
+  ) : match.game === 'battleship' ? (
+    <BattleshipBoard board={positions[ply]} ply={ply} highlight={lastMove?.san} />
+  ) : match.game === 'holdem' ? (
+    <HoldemBoard board={positions[ply]} />
+  ) : match.game === 'liarsdice' ? (
+    <LiarsDiceBoard board={positions[ply]} />
+  ) : match.game === 'connect4' ? (
+    // The disc that just landed: the one cell that differs from the previous position.
+    <C4Board board={positions[ply]} highlight={ply > 0 ? [...positions[ply]].findIndex((c, i) => c !== positions[ply - 1][i]) : undefined} />
+  ) : (
+    <Chessboard
+      options={{
+        position: positions[ply],
+        allowDragging: false,
+        showAnimations: !still,
+        boardOrientation: 'white',
+        squareStyles: lastMove?.from && lastMove.to
+          ? { [lastMove.from]: { background: 'rgba(163,230,53,.35)' }, [lastMove.to]: { background: 'rgba(163,230,53,.55)' } }
+          : {},
+      }}
+    />
   );
 }
