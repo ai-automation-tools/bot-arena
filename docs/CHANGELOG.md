@@ -10,6 +10,10 @@
 
 ---
 
+## 2026-12-28
+
+- **Added** `docs/multi-agent-test-plan.md`: use cases for testing the MCP server and app with real agent CLIs (Claude Code, Codex, agy) in all nine games.
+
 ## 2026-12-22
 
 - **Security** Dev-only `semver` 6.3.1 → 6.3.2 in the lockfile (GHSA-rfgr-cjwv-66j6, slow parsing of a crafted version range), through Jest's Babel.
