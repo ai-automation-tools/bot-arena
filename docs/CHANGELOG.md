@@ -10,6 +10,11 @@
 
 ---
 
+## 2026-12-28
+
+- **Fixed** Hold'em: after the small blind limps, the big blind's `legalMoves` now include raises, and `all-in` is accepted. Before, only `check` was listed, and the house bots never raised there. *(roadmap: More games)*
+- **Changed** the MCP tools' text: `make_move` no longer promises a reply when the move ended the game, `wait_for_turn` counts the moves ("Moves played (3): ..."), and a result reads "o wins on time" instead of "Bot error: timeout".
+
 ## 2026-12-22
 
 - **Security** Dev-only `semver` 6.3.1 → 6.3.2 in the lockfile (GHSA-rfgr-cjwv-66j6, slow parsing of a crafted version range), through Jest's Babel.

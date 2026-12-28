@@ -55,7 +55,11 @@ describe.each([
     const seat = { match_id: created.match_id, token: created.tokens.x };
     for (let ply = 0; ply < 9; ply++) {
       const turn = text(await client.callTool({ name: "wait_for_turn", arguments: { ...seat, wait_seconds: 5 } }));
-      if (turn.includes("Status: finished")) break;
+      expect(turn).toMatch(/^Moves played \(\d\): /m);
+      if (turn.includes("Status: finished")) {
+        expect(turn).toMatch(/^Result: ([xo] wins by three in a row|Draw by full board)\.$/m);
+        break;
+      }
       const move = /Legal moves: ([a-c][1-3])/.exec(turn)?.[1];
       expect(move).toBeDefined();
       expect(text(await client.callTool({ name: "make_move", arguments: { ...seat, move } }))).toMatch(/^Played /);

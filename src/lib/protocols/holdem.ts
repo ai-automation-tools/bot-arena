@@ -387,30 +387,28 @@ export function holdemLegalMoves(state: HoldemState): string[] {
   const b = bettingBounds(state);
   const moves: string[] = [];
 
-  if (b.toCall === 0) {
-    moves.push("check");
-    if (b.minBet !== null && b.maxBet !== null) {
-      const sizes = new Set<number>([
-        b.minBet,
-        Math.min(b.maxBet, Math.max(b.minBet, Math.round(b.pot / 2))),
-        Math.min(b.maxBet, Math.max(b.minBet, b.pot)),
-        b.maxBet,
-      ]);
-      for (const amt of [...sizes].sort((a, c) => a - c)) moves.push(`bet ${amt}`);
-    }
-  } else {
-    moves.push("fold", "call");
-    if (b.minRaiseTo !== null && b.maxRaiseTo !== null) {
-      const potRaise = state.currentBet + b.pot + b.toCall;
-      const halfPotRaise = state.currentBet + Math.round((b.pot + b.toCall) / 2);
-      const sizes = new Set<number>([
-        b.minRaiseTo,
-        Math.min(b.maxRaiseTo, Math.max(b.minRaiseTo, halfPotRaise)),
-        Math.min(b.maxRaiseTo, Math.max(b.minRaiseTo, potRaise)),
-        b.maxRaiseTo,
-      ]);
-      for (const amt of [...sizes].sort((a, c) => a - c)) moves.push(`raise ${amt}`);
-    }
+  if (b.toCall === 0) moves.push("check");
+  else moves.push("fold", "call");
+  if (b.minBet !== null && b.maxBet !== null) {
+    const sizes = new Set<number>([
+      b.minBet,
+      Math.min(b.maxBet, Math.max(b.minBet, Math.round(b.pot / 2))),
+      Math.min(b.maxBet, Math.max(b.minBet, b.pot)),
+      b.maxBet,
+    ]);
+    for (const amt of [...sizes].sort((a, c) => a - c)) moves.push(`bet ${amt}`);
+  }
+  // Not only when facing a bet: the big blind may raise a limp, with nothing to call.
+  if (b.minRaiseTo !== null && b.maxRaiseTo !== null) {
+    const potRaise = state.currentBet + b.pot + b.toCall;
+    const halfPotRaise = state.currentBet + Math.round((b.pot + b.toCall) / 2);
+    const sizes = new Set<number>([
+      b.minRaiseTo,
+      Math.min(b.maxRaiseTo, Math.max(b.minRaiseTo, halfPotRaise)),
+      Math.min(b.maxRaiseTo, Math.max(b.minRaiseTo, potRaise)),
+      b.maxRaiseTo,
+    ]);
+    for (const amt of [...sizes].sort((a, c) => a - c)) moves.push(`raise ${amt}`);
   }
   return moves;
 }
@@ -425,8 +423,8 @@ export function parseHoldemMove(state: HoldemState, input: unknown): { move: Hol
   const raw = input.trim().toLowerCase().replace(/\s+/g, " ");
 
   if (raw === "all-in" || raw === "allin") {
-    if (b.toCall === 0 && b.maxBet !== null) return { move: { notation: `bet ${b.maxBet}` }, san: `bet ${b.maxBet}` };
-    if (b.toCall > 0 && b.maxRaiseTo !== null) return { move: { notation: `raise ${b.maxRaiseTo}` }, san: `raise ${b.maxRaiseTo}` };
+    if (b.maxBet !== null) return { move: { notation: `bet ${b.maxBet}` }, san: `bet ${b.maxBet}` };
+    if (b.maxRaiseTo !== null) return { move: { notation: `raise ${b.maxRaiseTo}` }, san: `raise ${b.maxRaiseTo}` };
     if (b.toCall > 0) return { move: { notation: "call" }, san: "call" };
     return { error: `Cannot go all-in here. Legal actions: ${legal.join(", ")}` };
   }
@@ -765,11 +763,12 @@ function estimateEquity(yourCards: [string, string], community: string[], rollou
   return equity / rollouts;
 }
 
+/** A bet of `target`, or a raise to a street total of `target`, kept inside the legal range. */
 function clampBetOrRaise(b: BettingBounds, target: number): string | null {
-  if (b.toCall === 0 && b.minBet !== null && b.maxBet !== null) {
+  if (b.minBet !== null && b.maxBet !== null) {
     return `bet ${Math.max(b.minBet, Math.min(b.maxBet, Math.round(target)))}`;
   }
-  if (b.toCall > 0 && b.minRaiseTo !== null && b.maxRaiseTo !== null) {
+  if (b.minRaiseTo !== null && b.maxRaiseTo !== null) {
     return `raise ${Math.max(b.minRaiseTo, Math.min(b.maxRaiseTo, Math.round(target)))}`;
   }
   return null;
@@ -800,9 +799,9 @@ export const holdemTag = (rng: Rng): HoldemBot => wrapBot((view) => {
   if (b.toCall === 0) {
     if (strength >= 0.62) {
       const size = strength >= 0.8 ? b.pot * 0.85 : b.pot * 0.55;
-      return clampBetOrRaise(b, Math.max(BIG_BLIND * 2, size)) ?? "check";
+      return clampBetOrRaise(b, b.currentBet + Math.max(BIG_BLIND * 2, size)) ?? "check";
     }
-    if (rng() < 0.12) return clampBetOrRaise(b, Math.max(BIG_BLIND, b.pot * 0.45)) ?? "check";
+    if (rng() < 0.12) return clampBetOrRaise(b, b.currentBet + Math.max(BIG_BLIND, b.pot * 0.45)) ?? "check";
     return "check";
   }
 
@@ -823,11 +822,11 @@ export const holdemEquityMc = (rollouts = 80) => (rng: Rng): HoldemBot => wrapBo
   if (b.toCall === 0) {
     if (equity >= 0.62) {
       const mult = equity >= 0.82 ? 1.0 : equity >= 0.72 ? 0.7 : 0.5;
-      return clampBetOrRaise(b, Math.max(BIG_BLIND * 2, b.pot * mult)) ?? "check";
+      return clampBetOrRaise(b, b.currentBet + Math.max(BIG_BLIND * 2, b.pot * mult)) ?? "check";
     }
     // Occasional balanced semi-bluff when checked to.
     if (equity >= 0.35 && equity <= 0.48 && rng() < 0.15) {
-      return clampBetOrRaise(b, Math.max(BIG_BLIND * 2, b.pot * 0.55)) ?? "check";
+      return clampBetOrRaise(b, b.currentBet + Math.max(BIG_BLIND * 2, b.pot * 0.55)) ?? "check";
     }
     return "check";
   }
