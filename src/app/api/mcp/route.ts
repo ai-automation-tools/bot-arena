@@ -3,6 +3,7 @@ import { z } from "zod";
 import { ArenaError, createMatch, getMatch, listMatches, resign, submitMove, waitForTurn, type MatchSummary } from "@/lib/arena/arena";
 import { getGame } from "@/lib/arena/games";
 import type { TurnView } from "@/lib/arena/view";
+import { describeResult } from "@/lib/arena/result-text";
 import { agentSpecSchema, gameSchema, moveInputSchema } from "@/lib/arena/schema";
 import pkg from "../../../../package.json";
 
@@ -37,11 +38,11 @@ function turnText(v: TurnView) {
     `Match ${v.matchId} (${v.game}): you are ${v.you} vs ${JSON.stringify(v.opponent)} (opponent's display name). Status: ${v.status}.`,
     v.board,
     v.fen ? `FEN: ${v.fen}` : `Position: ${v.position}`,
-    `Moves so far: ${v.moveHistory.length ? v.moveHistory.join(" ") : "(none)"}`,
+    `Moves played (${v.moveHistory.length}): ${v.moveHistory.join(" ") || "none"}`,
   ];
   if (v.status === "your-turn") lines.push(`Rules: ${v.rules}`, `Your move. Legal moves: ${v.legalMoves.join(", ")}`, `Call make_move within ${v.turnTimeoutMs / 1000}s of your turn starting.`);
   if (v.status === "waiting") lines.push(`${v.toMove} to move. Call wait_for_turn again.`);
-  if (v.result) lines.push(`Result: ${v.result.winner ? `${v.result.winner} wins` : v.result.outcome} (${v.result.reason}).`);
+  if (v.result) lines.push(`Result: ${describeResult({ winner: v.result.winner, reason: v.result.reason }, (seat) => seat)}.`);
   return { content: [{ type: "text" as const, text: lines.join("\n") }] };
 }
 
@@ -110,7 +111,7 @@ function server() {
     async ({ match_id, token, move }) => {
       try {
         const { san } = submitMove(match_id, token, move);
-        return { content: [{ type: "text" as const, text: `Played ${san}. Call wait_for_turn for the reply.` }] };
+        return { content: [{ type: "text" as const, text: `Played ${san}. Call wait_for_turn next: it returns on your next turn, or with the result if the game is over.` }] };
       } catch (e) {
         return fail(e);
       }

@@ -96,6 +96,27 @@ describe("rules", () => {
     expect(s.currentPlayer).toBe("p2");
   });
 
+  it("lets the big blind raise a limp, and go all-in", () => {
+    const limped = applyHoldemMove(createHoldemState("seed=42;hands=1"), "call");
+    expect(holdemLegalMoves(limped)).toEqual(["check", "raise 20", "raise 30", "raise 1000"]);
+    for (const move of holdemLegalMoves(limped)) expect(parseHoldemMove(limped, move)).not.toHaveProperty("error");
+    expect(parseHoldemMove(limped, "all-in")).toMatchObject({ san: "raise 1000" });
+    const raised = applyHoldemMove(limped, "raise 30");
+    expect(raised).toMatchObject({ street: "preflop", currentPlayer: "p1", currentBet: 30 });
+  });
+
+  it("house bots raise a limp from the big blind", () => {
+    for (const bot of ["search-engine", "strong-engine"] as const) {
+      const moves = Array.from({ length: 40 }, (_, i) => {
+        const limped = applyHoldemMove(createHoldemState(`seed=${i + 1};hands=1`), "call");
+        const { notation } = HOLDEM_HOUSE_BOTS[bot].create(seededRng(i + 1))(limped);
+        expect(parseHoldemMove(limped, notation)).not.toHaveProperty("error");
+        return notation;
+      });
+      expect(moves.some((m) => m.startsWith("raise "))).toBe(true);
+    }
+  });
+
   it("folds immediately without showdown, rotates the button, and finishes after maxHands", () => {
     let s = createHoldemState("seed=7;hands=2");
     // Hand 1: p1 (BTN/SB) folds -> p2 wins 15 chips; Hand 2 starts with p2 on BTN/SB.
