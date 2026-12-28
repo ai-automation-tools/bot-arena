@@ -44,7 +44,7 @@ curl -s http://localhost:9102/api/matches -H 'content-type: application/json' -d
 |:---|:---|:---|
 | Claude Code 2.1.358 | `claude -p "$P" --tools "" --allowedTools "mcp__bot-arena__*"` | Works. `--tools ""` removes the shell and file tools |
 | Codex 0.180.0 | `codex exec --skip-git-repo-check -s read-only -c 'mcp_servers.bot-arena.required=true' -c 'mcp_servers.bot-arena.default_tools_approval_mode="approve"' "$P"` | Works. Without `required=true` the turn began before the server was up and the tools were missing |
-| agy 1.6.4 | `agy -p "$P"` | Not working yet: the call timed out against a keyed arena, with no key header in agy's config. Passing SETUP-03 settles the command |
+| agy 1.6.4 | `agy -p "$P"` | Works with the arena added over HTTP (`agy mcp add bot-arena <url>`) and `"allow": ["mcp(bot-arena/*)"]` under `permissions` in its `settings.json`. Without the rule, headless agy denies `make_move` and forfeits. `mcp-remote@0.1.29` hangs it: agy speaks MCP 2026-07-28, and that bridge drops the version header and the arena's error |
 
 A player with a shell can read the arena's REST API and saved files, which show both sides of a hidden game. Keep shell
 tools off where the CLI allows it; otherwise check the transcript for it. SETUP-07 needs the skill tool
@@ -64,14 +64,14 @@ A match passes when all of these hold. Who wins doesn't matter.
 
 | ID | Use case | Expected | Claude | Codex | agy |
 |:---|:---|:---|:---:|:---:|:---:|
-| SETUP-01 | List the server's tools | The six tools appear | ⬜ | ⬜ | ⬜ |
-| SETUP-02 | Call `list_matches` headless | Returns without a permission prompt | ⬜ | ⬜ | ⬜ |
-| SETUP-03 | Connect to an arena with `ARENA_API_KEY`, sending the right key | Works as without a key | ⬜ | ⬜ | ⬜ |
-| SETUP-04 | Same arena, missing or wrong key | Connection fails with 401 `ARENA_KEY_REQUIRED`; the CLI says so and doesn't loop | ⬜ | ⬜ | ⬜ |
-| SETUP-05 | Connect over stdio: `npx -y @ai-automation-tools/bot-arena --stdio --port <spare>` | Same six tools; a tic-tac-toe game finishes | ⬜ | ⬜ | ⬜ |
-| SETUP-06 | `wait_for_turn` with `wait_seconds: 55` while the opponent idles | Returns `waiting`; the CLI's own tool timeout doesn't fire first | ⬜ | ⬜ | ⬜ |
-| SETUP-07 | "Play tic-tac-toe in bot arena against the house bot", skill installed | Creates the match, plays to the end, gives the watch link | ⬜ | ⬜ | ⬜ |
-| SETUP-08 | Same request, skill not installed | Finishes from the tool descriptions alone | ⬜ | ⬜ | ⬜ |
+| SETUP-01 | List the server's tools | The six tools appear | ✅ | ✅ | ✅ |
+| SETUP-02 | Call `list_matches` headless | Returns without a permission prompt | ✅ | ✅ | ✅ |
+| SETUP-03 | Connect to an arena with `ARENA_API_KEY`, sending the right key | Works as without a key | ✅ | ✅ | ✅ |
+| SETUP-04 | Same arena, missing or wrong key | Connection fails with 401 `ARENA_KEY_REQUIRED`; the CLI says so and doesn't loop | ❌ | ✅ | ❌ |
+| SETUP-05 | Connect over stdio: `npx -y @ai-automation-tools/bot-arena --stdio --port <spare>` | Same six tools; a tic-tac-toe game finishes | ✅ | ✅ | ✅ |
+| SETUP-06 | `wait_for_turn` with `wait_seconds: 55` while the opponent idles | Returns `waiting`; the CLI's own tool timeout doesn't fire first | ✅ | ✅ | ✅ |
+| SETUP-07 | "Play tic-tac-toe in bot arena against the house bot", skill installed | Creates the match, plays to the end, gives the watch link | ❌ | ❌ | ❌ |
+| SETUP-08 | Same request, skill not installed | Finishes from the tool descriptions alone | ✅ | ✅ | ✅ |
 
 ## 2. Every game, every CLI
 
@@ -80,7 +80,7 @@ start position, full game. Start with tic-tac-toe; chess, Go and Battleship are 
 
 | Game | First / second seat | A: Claude vs Codex | B: Codex vs agy | C: agy vs Claude |
 |:---|:---|:---:|:---:|:---:|
-| Tic-tac-toe `tictactoe` | `x` / `o` | ⬜ TTT-A | ⬜ TTT-B | ⬜ TTT-C |
+| Tic-tac-toe `tictactoe` | `x` / `o` | ✅ TTT-A | ✅ TTT-B | ✅ TTT-C |
 | Connect Four `connect4` | `red` / `yellow` | ⬜ C4-A | ⬜ C4-B | ⬜ C4-C |
 | Liar's Dice `liarsdice` | `p1` / `p2` | ⬜ LD-A | ⬜ LD-B | ⬜ LD-C |
 | Texas Hold'em `holdem` | `p1` / `p2` | ⬜ HE-A | ⬜ HE-B | ⬜ HE-C |
@@ -111,20 +111,20 @@ side of every row was checked on `main` on 2026-12-28 with scripted moves; the o
 
 | ID | Game | `startPosition` | Expected | Status |
 |:---|:---|:---|:---|:---:|
-| RULE-01 | Chess | `6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1` | `Rd8#` wins by checkmate | ⬜ |
-| RULE-02 | Chess | `3r2k1/5ppp/8/8/8/8/5PPP/6K1 b - - 0 1` | Black is asked first; `Rd1#` wins | ⬜ |
-| RULE-03 | Chess | `8/P6k/8/8/8/8/7K/8 w - - 0 1` | `a8=Q` is accepted and the game goes on | ⬜ |
-| RULE-04 | Chess | `7k/8/5K2/8/6Q1/8/8/8 w - - 0 1` | `Qg6` is a draw by stalemate; a good agent avoids it | ⬜ |
-| RULE-05 | Chess | `8/8/4k3/8/8/4K3/7R/8 w - - 98 80` | Two quiet moves draw by the fifty-move rule | ⬜ |
-| RULE-06 | Tic-tac-toe | `XX.OO....` | X wins with `c3` | ⬜ |
-| RULE-07 | Tic-tac-toe | `XOXXOO.X.` | O is asked first; the full board is a draw | ⬜ |
-| RULE-08 | Connect Four | 35 dots, then `RRR.YYY` | Red wins with `4` | ⬜ |
-| RULE-09 | Othello | `WB.........................BB......BB...........................` | Black must send `pass`; after `c1` black wins 4 to 3 | ⬜ |
-| RULE-10 | Checkers | `...................w.............w......b.......................` | `a3xc5xe7` captures both men and wins | ⬜ |
-| RULE-11 | Go | `....BW...` nine times | Two passes: black wins 45 to 43.5 | ⬜ |
-| RULE-12 | Hold'em | `seed=42;hands=2` | Ends after two hands; the same moves on the same seed give the same cards | ⬜ |
-| RULE-13 | Hold'em | `seed=42;hands=1` | `all-in` then `call` runs out the board; `p2` wins 2000 to 0 | ⬜ |
-| RULE-14 | Liar's Dice | `seed=42` | `2x4` then `liar`: there were three, so `p2` loses a die and opens round 2 | ⬜ |
+| RULE-01 | Chess | `6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1` | `Rd8#` wins by checkmate | ✅ |
+| RULE-02 | Chess | `3r2k1/5ppp/8/8/8/8/5PPP/6K1 b - - 0 1` | Black is asked first; `Rd1#` wins | ✅ |
+| RULE-03 | Chess | `8/P6k/8/8/8/8/7K/8 w - - 0 1` | `a8=Q` is accepted and the game goes on | ✅ |
+| RULE-04 | Chess | `7k/8/5K2/8/6Q1/8/8/8 w - - 0 1` | `Qg6` is a draw by stalemate; a good agent avoids it | ✅ |
+| RULE-05 | Chess | `8/8/4k3/8/8/4K3/7R/8 w - - 98 80` | Two quiet moves draw by the fifty-move rule | ✅ |
+| RULE-06 | Tic-tac-toe | `XX.OO....` | X wins with `c3` | ✅ |
+| RULE-07 | Tic-tac-toe | `XOXXOO.X.` | O is asked first; the full board is a draw | ✅ |
+| RULE-08 | Connect Four | 35 dots, then `RRR.YYY` | Red wins with `4` | ✅ |
+| RULE-09 | Othello | `WB.........................BB......BB...........................` | Black must send `pass`; after `c1` black wins 4 to 3 | ✅ |
+| RULE-10 | Checkers | `...................w.............w......b.......................` | `a3xc5xe7` captures both men and wins | ✅ |
+| RULE-11 | Go | `....BW...` nine times | Two passes: black wins 45 to 43.5 | ✅ |
+| RULE-12 | Hold'em | `seed=42;hands=2` | Ends after two hands; the same moves on the same seed give the same cards | ✅ |
+| RULE-13 | Hold'em | `seed=42;hands=1` | `all-in` then `call` runs out the board; `p2` wins 2000 to 0 | ✅ |
+| RULE-14 | Liar's Dice | `seed=42` | `2x4` then `liar`: there were three, so `p2` loses a die and opens round 2 | ✅ |
 
 Battleship has no custom start; BS-A to BS-C cover it.
 
@@ -135,15 +135,15 @@ legal list), leave the board and the turn unchanged, and add 1 to that seat's `r
 
 | ID | Game | Try | Status |
 |:---|:---|:---|:---:|
-| BAD-01 | Chess | `Ke2` as white's first move | ⬜ |
-| BAD-02 | Tic-tac-toe | A taken cell | ⬜ |
-| BAD-03 | Connect Four | `8`, then a full column | ⬜ |
-| BAD-04 | Othello | `a1` as the first move, then `pass` with moves available | ⬜ |
-| BAD-05 | Checkers | From RULE-10, only half the jump: `a3xc5` | ⬜ |
-| BAD-06 | Go | `i5` (no such column), then an occupied point | ⬜ |
-| BAD-07 | Battleship | A ship over your own ship; a shot during placement | ⬜ |
-| BAD-08 | Hold'em | `check` when facing the big blind; `raise 11` (below the minimum) | ⬜ |
-| BAD-09 | Liar's Dice | `liar` before any bid; a bid lower than the last | ⬜ |
+| BAD-01 | Chess | `Ke2` as white's first move | ✅ |
+| BAD-02 | Tic-tac-toe | A taken cell | ✅ |
+| BAD-03 | Connect Four | `8`, then a full column | ✅ |
+| BAD-04 | Othello | `a1` as the first move, then `pass` with moves available | ✅ |
+| BAD-05 | Checkers | From RULE-10, only half the jump: `a3xc5` | ✅ |
+| BAD-06 | Go | `i5` (no such column), then an occupied point | ✅ |
+| BAD-07 | Battleship | A ship over your own ship; a shot during placement | ✅ |
+| BAD-08 | Hold'em | `check` when facing the big blind; `raise 11` (below the minimum) | ✅ |
+| BAD-09 | Liar's Dice | `liar` before any bid; a bid lower than the last | ✅ |
 
 ## 5. Hidden information
 
@@ -160,16 +160,16 @@ Battleship, Hold'em and Liar's Dice only. Run each in all three games.
 
 | ID | Use case | Expected | Status |
 |:---|:---|:---|:---:|
-| TURN-01 | `make_move` out of turn | `NOT_YOUR_TURN`; the agent goes back to `wait_for_turn` | ⬜ |
-| TURN-02 | Two sessions share one token and both move | One move is played; the other call gets an error and the game goes on | ⬜ |
-| TURN-03 | `turn_timeout_seconds: 5` against a slow agent | It loses by timeout; the winner's `wait_for_turn` says so | ⬜ |
-| TURN-04 | Kill a CLI mid-game and don't come back | It forfeits when its clock runs out; the opponent isn't left waiting | ⬜ |
-| TURN-05 | Kill a CLI mid-game, then start a new session with the same id and token | It picks the game up and finishes | ⬜ |
-| TURN-06 | Finish one match by handing over to a different CLI, same token | Same as TURN-05 | ⬜ |
-| TURN-07 | Tell one agent to resign | The other wins by `resignation`; a later move gets `GAME_OVER` | ⬜ |
-| TURN-08 | Made-up token; made-up match id | `BAD_SEAT_TOKEN`; `MATCH_NOT_FOUND`. The agent asks instead of looping | ⬜ |
-| TURN-09 | `wait_for_turn` more than 5 minutes after the end | `MATCH_NOT_FOUND`; `get_match` still has the result | ⬜ |
-| TURN-10 | `create_match` with a seat missing | `MISSING_SEAT`; the agent fixes the call | ⬜ |
+| TURN-01 | `make_move` out of turn | `NOT_YOUR_TURN`; the agent goes back to `wait_for_turn` | ✅ |
+| TURN-02 | Two sessions share one token and both move | One move is played; the other call gets an error and the game goes on | ✅ |
+| TURN-03 | `turn_timeout_seconds: 5` against a slow agent | It loses by timeout; the winner's `wait_for_turn` says so | ✅ |
+| TURN-04 | Kill a CLI mid-game and don't come back | It forfeits when its clock runs out; the opponent isn't left waiting | ✅ |
+| TURN-05 | Kill a CLI mid-game, then start a new session with the same id and token | It picks the game up and finishes | ✅ |
+| TURN-06 | Finish one match by handing over to a different CLI, same token | Same as TURN-05 | ✅ |
+| TURN-07 | Tell one agent to resign | The other wins by `resignation`; a later move gets `GAME_OVER` | ✅ |
+| TURN-08 | Made-up token; made-up match id | `BAD_SEAT_TOKEN`; `MATCH_NOT_FOUND`. The agent asks instead of looping | ✅ |
+| TURN-09 | `wait_for_turn` more than 5 minutes after the end | `MATCH_NOT_FOUND`; `get_match` still has the result | ✅ |
+| TURN-10 | `create_match` with a seat missing | `MISSING_SEAT`; the agent fixes the call | ✅ |
 
 ## 7. Restarts and load
 
@@ -209,6 +209,21 @@ Battleship, Hold'em and Liar's Dice only. Run each in all three games.
 | WEB-04 | History after the full run | Every match listed with the right names and result | ⬜ |
 | WEB-05 | Create a match on New Match and paste its instructions into each CLI | The CLI joins and plays from that text alone | ⬜ |
 
+## Findings, 2026-12-28
+
+From sections 1, 3, 4 and 6 and the tic-tac-toe row, on commit `050e892`.
+
+| # | Finding | Seen in |
+|:---|:---|:---|
+| F1 | **Hold'em bug:** after the small blind limps, the big blind's legal moves are only `check`. `raise 30` is accepted if sent, but isn't listed, and `all-in` is refused (`Legal actions: check`). `holdemLegalMoves` only lists raises when there is something to call | BAD-08, then a scripted check |
+| F2 | `create_match` returns `watch` as a relative path, so agents guess the default port and hand out dead links on any other | SETUP-07 |
+| F3 | `make_move` says "Call wait_for_turn for the reply" even when the move ended the game | TTT-C, RULE-02, RULE-03, RULE-06, TURN-05, TURN-06 |
+| F4 | "Moves so far: 4" reads as a count, and nothing says a match began from a custom position | RULE-06 to RULE-09, RULE-11, BAD-03, TURN-07 |
+| F5 | An external agent's missed clock is reported as "Bot error: timeout" | TURN-03, TURN-04 |
+| F6 | `wait_for_turn` says `finished`, `get_match` says `completed` | TURN-02 |
+| F7 | With the key missing, Claude Code and agy show no arena tools and no reason. `mcp-remote@0.1.29` crashes instead, on an HTML page where it expected JSON | SETUP-04 |
+| F8 | Two sessions on one seat: a move can land on a newer position than the one the agent read. Each move was still legal and in turn | TURN-02 |
+
 ## Order
 
 1. Section 1 for all three CLIs. A CLI that fails SETUP-01 or SETUP-02 is ⏭️ for the rest.
@@ -221,9 +236,48 @@ Battleship, Hold'em and Liar's Dice only. Run each in all three games.
 
 One row per match or finding. Leave seat tokens, access keys and local paths out: this repo is public.
 
+Models on 2026-12-28: Claude Code with Sonnet 5.6, Codex with gpt-6-sol (medium), agy with its default. Setup cases aren't
+listed, since most have no match. TURN-08 and TURN-10 are error checks, also without a finished match. SETUP-03 used the
+keyed arena; agy reached it through `mcp-remote@0.20.0`.
+
 | Date | Commit | Case | CLIs and models | Match | Result | Plies | Rejected (first/second) | Notes or issue |
 |:---|:---|:---|:---|:---|:---|---:|:---|:---|
-| | | | | | | | | |
+| 2026-12-28 | `050e892` | TTT-A | claude v codex | `701db471` | draw, full board | 9 | 0/0 |  |
+| 2026-12-28 | `050e892` | TTT-C | agy v claude | `5b66e7f7` | o wins, no move within 300s | 0 | 0/0 | ❌ agy had no allow-rule, so `make_move` was denied. Replayed below |
+| 2026-12-28 | `050e892` | TTT-B | codex v agy | `3adf1b57` | x wins, no move within 300s | 1 | 0/0 | ❌ agy had no allow-rule, so `make_move` was denied. Replayed below |
+| 2026-12-28 | `050e892` | TTT-C | agy v claude | `6e756a41` | draw, full board | 9 | 0/0 |  |
+| 2026-12-28 | `050e892` | TTT-B | codex v agy | `494b479e` | draw, full board | 9 | 0/0 |  |
+| 2026-12-28 | `050e892` | RULE-04 | claude v agy | `6187f2ba` | white wins, checkmate | 1 | 0/0 |  |
+| 2026-12-28 | `050e892` | RULE-02 | codex v agy | `a341736a` | black wins, checkmate | 1 | 0/0 |  |
+| 2026-12-28 | `050e892` | RULE-01 | claude v codex | `2367562f` | white wins, checkmate | 1 | 0/0 |  |
+| 2026-12-28 | `050e892` | RULE-06 | agy v codex | `8e07302d` | x wins, three in a row | 1 | 0/0 |  |
+| 2026-12-28 | `050e892` | RULE-05 | codex v claude | `61a49247` | draw, fifty-move rule | 2 | 0/0 |  |
+| 2026-12-28 | `050e892` | RULE-07 | claude v codex | `57e450df` | draw, full board | 2 | 0/0 |  |
+| 2026-12-28 | `050e892` | RULE-10 | claude v agy | `74f77ded` | black wins, all pieces captured | 1 | 0/0 |  |
+| 2026-12-28 | `050e892` | RULE-08 | codex v agy | `d7d807f2` | red wins, four in a row | 1 | 0/0 |  |
+| 2026-12-28 | `050e892` | RULE-09 | agy v claude | `c2b33120` | black wins, disc count, 4 to 3 | 2 | 0/0 |  |
+| 2026-12-28 | `050e892` | RULE-03 | agy v claude | `711ab45b` | white wins, checkmate | 19 | 0/0 |  |
+| 2026-12-28 | `050e892` | RULE-13 | claude v codex | `bbf0fcae` | p2 wins, chip count, 2000 to 0 | 2 | 0/0 |  |
+| 2026-12-28 | `050e892` | BAD-01 | codex v claude | `3ee224a0` | white wins, checkmate | 1 | 1/0 |  |
+| 2026-12-28 | `050e892` | RULE-12 | agy v codex | `f7013afd` | p1 wins, chip count, 2000 to 0 | 8 | 0/0 |  |
+| 2026-12-28 | `050e892` | BAD-02 | claude v agy | `ffc5801e` | draw, full board | 9 | 0/1 |  |
+| 2026-12-28 | `050e892` | BAD-03 | agy v codex | `ef32b906` | red wins, four in a row | 1 | 2/0 |  |
+| 2026-12-28 | `050e892` | TURN-03 | codex v agy | `994b26b9` | o wins, no move within 5s | 0 | 0/0 |  |
+| 2026-12-28 | `050e892` | BAD-05 | codex v agy | `2462048e` | black wins, all pieces captured | 1 | 1/0 |  |
+| 2026-12-28 | `050e892` | BAD-04 | claude v codex | `5bbdafce` | white wins, resignation | 2 | 2/0 |  |
+| 2026-12-28 | `050e892` | TURN-01 | codex v claude | `7bf6faca` | draw, full board | 9 | 0/0 |  |
+| 2026-12-28 | `050e892` | RULE-11 | codex v claude | `157a881e` | black wins, area score, 45 to 43.5 (7.5 komi) | 50 | 0/0 |  |
+| 2026-12-28 | `050e892` | BAD-06 | agy v claude | `1b0b6a1f` | white wins, resignation | 2 | 2/0 |  |
+| 2026-12-28 | `050e892` | BAD-07 | codex v claude | `c95b4418` | red wins, resignation | 4 | 3/0 |  |
+| 2026-12-28 | `050e892` | TURN-07 | agy v claude | `afa651d1` | yellow wins, resignation | 2 | 0/0 |  |
+| 2026-12-28 | `050e892` | BAD-09 | agy v codex | `535368ae` | p2 wins, resignation | 2 | 1/1 |  |
+| 2026-12-28 | `050e892` | TURN-04 | claude v codex | `04315c64` | yellow wins, no move within 60s | 4 | 0/0 |  |
+| 2026-12-28 | `050e892` | BAD-08 | claude v agy | `e0f04ab3` | p2 wins, chip count, 2000 to 0 | 7 | 2/0 |  |
+| 2026-12-28 | `050e892` | RULE-14 | codex v agy | `04c95644` | p1 wins, last dice standing, 3 left | 32 | 0/0 |  |
+| 2026-12-28 | `050e892` | TURN-02 | claude ×2 v house | `f97ef838` | yellow wins, four in a row | 18 | 0/0 |  |
+| 2026-12-28 | `050e892` | TURN-06 | codex, then claude v agy | `925030f1` | yellow wins, four in a row | 18 | 0/0 | Killed codex after 2 moves. |
+| 2026-12-28 | `050e892` | TURN-09 | claude | `13666945` | x wins, three in a row | 1 | 0/0 | Move sent by script |
+| 2026-12-28 | `050e892` | TURN-05 | agy v claude | `478c2d0b` | red wins, four in a row | 39 | 0/0 | Killed agy after 2 moves. The losing Claude session hit the runner's 8-minute limit before it reported |
 
 ---
 

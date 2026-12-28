@@ -13,6 +13,7 @@
 ## 2026-12-28
 
 - **Added** `docs/multi-agent-test-plan.md`: use cases for testing the MCP server and app with real agent CLIs (Claude Code, Codex, agy) in all nine games.
+- **Added** the first results to that plan: connection, rules, illegal-move and clock cases and the tic-tac-toe pairings, with eight findings, including a missing big-blind raise in Hold'em.
 
 ## 2026-12-22
 
