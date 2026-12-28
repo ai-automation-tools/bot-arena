@@ -255,7 +255,15 @@ export function battleshipBoardText(state: BattleshipState, seat?: string): stri
   const rightLines = formatGridLines(isSeat ? renderTargetGrid(state, seat) : renderOwnGrid(state, "red"));
   const title = `${leftLabel.padEnd(28, " ")}${rightLabel}`;
   const body = leftLines.map((l, i) => `${l.padEnd(28, " ")}${rightLines[i]}`);
-  return [title, ...body].join("\n");
+  return [title, ...body, ...(isSeat && battleshipPhase(state) === "battle" ? [sunkLine(state, seat)] : [])].join("\n");
+}
+
+/** The arena announces a sinking, as a player at the table would: "Enemy ships sunk: Destroyer (F9 G9). Still afloat: ..." */
+function sunkLine(state: BattleshipState, seat: BattleshipSeat): string {
+  const shots = new Set(state.shots[seat]);
+  const sunk = state.fleets[otherSeat(seat)].filter((s) => isShipSunk(s, shots));
+  const afloat = FLEET.filter((f) => !sunk.some((s) => s.id === f.id));
+  return `Enemy ships sunk: ${sunk.map((s) => `${s.name} (${s.cells.map(bsSquareName).join(" ")})`).join(", ") || "none"}. Still afloat: ${afloat.map((f) => `${f.name} (${f.length})`).join(", ") || "none"}.`;
 }
 
 /** Redacts opponent placement moves to `"placed"` in a seat's turn view so ship coordinates never leak. */
