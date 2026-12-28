@@ -6,6 +6,8 @@ import { initializeMatch, processTurn, startMatch } from "../match-state-manager
 import { agentName, compileCodeBot, houseBot, webhookBot, type AgentSpec, type MoveSource } from "./agents";
 import { PrivateWebhookAddressError, refuseObviouslyPrivate, servesOtherMachines, webhookGuardOn } from "./webhook-guard";
 import { getGame, type GameDef, type GameId, type MoveInput, type MoveRecord } from "./games";
+import { MAX_MESSAGES, MESSAGE_GAP_MS, TURN_MESSAGES, type ChatMessage } from "./chat";
+import { getSettings } from "./settings";
 import type { TurnView } from "./view";
 
 /**
@@ -81,6 +83,10 @@ export interface MatchSummary {
   result: { outcome: string; winner: string | null; reason: string } | null;
   /** When the game ended. */
   finishedAt?: string;
+  /** Whether the message board is on. */
+  chat?: boolean;
+  /** What was posted on it, oldest first. Absent when nothing was. */
+  messages?: ChatMessage[];
   /** Per seat. Absent on games saved before 2026-11-06. */
   stats?: Record<string, SeatStats>;
 }
@@ -108,6 +114,8 @@ interface LiveFile {
   agents: Record<string, AgentSpec>;
   tokens: Record<string, string>;
   moves: string[];
+  chat?: boolean;
+  messages?: ChatMessage[];
 }
 
 /** One agent per seat, keyed by seat id: `white`/`black` for chess, `x`/`o` for tic-tac-toe, `red`/`yellow` for Connect Four, `black`/`white` for Othello, Checkers and Go, `blue`/`red` for Battleship, `p1`/`p2` for Hold'em and Liar's Dice. */
@@ -123,6 +131,8 @@ export interface CreateMatchInput {
   p1?: AgentSpec;
   p2?: AgentSpec;
   turnTimeoutMs?: number;
+  /** Gives the match a message board. Default: the arena's setting. */
+  chat?: boolean;
   /** A start position: a FEN for chess, 9 cells for tic-tac-toe, 42 for Connect Four, 64 for Othello/Checkers, 81 for Go, or a seed like "seed=42;hands=10" for Hold'em ("seed=42" for Liar's Dice). */
   startPosition?: string;
 }
@@ -148,6 +158,7 @@ export function createMatch(input: CreateMatchInput): { match: MatchSummary; tok
     agents,
     tokens,
     moves: [],
+    chat: input.chat ?? getSettings().chat,
   });
   return { match: summarize(live), tokens };
 }
@@ -373,6 +384,8 @@ export function summarize(m: LiveMatch): MatchSummary {
     // Moves replayed after a restart lost their timing: spec.moves holds exactly those.
     moves: legal.map((t, i) => ({ ...m.game.record(t.execution.move, moves[i]), ...(i >= m.spec.moves.length ? { ms: t.execution.executionTimeMs } : {}) })),
     result: result(m),
+    chat: !!m.spec.chat,
+    ...(m.spec.messages?.length ? { messages: m.spec.messages } : {}),
     ...(m.state.completedAt ? { finishedAt: m.state.completedAt } : {}),
     stats: Object.fromEntries(m.game.seats.map((c) => [c, seatStats(m, c)])),
   };
@@ -415,6 +428,7 @@ function view(m: LiveMatch, you: string): TurnView {
     lastMove: moves.at(-1) ?? null,
     opponent: m.seats[other(m, you)].name,
     turnTimeoutMs: m.turnTimeoutMs,
+    ...(m.spec.chat ? { messages: (m.spec.messages ?? []).slice(-TURN_MESSAGES) } : {}),
     result: result(m),
   };
 }
@@ -468,6 +482,37 @@ export function submitMove(matchId: string, token: string, input: MoveInput): { 
   m.pending = undefined; // taken now, so a second move or an early wait can't see a stale turn
   resolve(input); // run() applies it on its next tick; wait_for_turn shows the result
   return { san: parsed.san };
+}
+
+function liveMatch(matchId: string): LiveMatch {
+  resumeMatches();
+  const m = matches.get(matchId);
+  if (!m) throw new ArenaError(404, "MATCH_NOT_FOUND", `No live match ${matchId}`);
+  if (m.state.status !== "in-progress") throw new ArenaError(409, "GAME_OVER", "The game is over");
+  return m;
+}
+
+/** Turns a live match's message board on or off. What was posted stays. */
+export function setChat(matchId: string, enabled: boolean): boolean {
+  const m = liveMatch(matchId);
+  m.spec.chat = enabled;
+  saveLive(m);
+  return enabled;
+}
+
+/** Posts to a live match's message board: as a seat with its token, else as a spectator. */
+export function postMessage(matchId: string, text: string, by: { token?: string; name?: string }): ChatMessage {
+  const from = by.token ? seatFor(matchId, by.token).color : "spectator";
+  const m = liveMatch(matchId);
+  if (!m.spec.chat) throw new ArenaError(403, "CHAT_OFF", "This match's message board is off");
+  const messages = (m.spec.messages ??= []);
+  if (messages.length >= MAX_MESSAGES) throw new ArenaError(409, "CHAT_FULL", `The message board holds ${MAX_MESSAGES} messages and is full`);
+  const last = messages.findLast((x) => x.from === from);
+  if (last && Date.now() - Date.parse(last.at) < MESSAGE_GAP_MS) throw new ArenaError(429, "CHAT_TOO_FAST", "One message a second; try again in a moment");
+  const message = { at: new Date().toISOString(), from, name: from === "spectator" ? by.name || "Spectator" : m.seats[from].name, text, ply: history(m).length };
+  messages.push(message);
+  saveLive(m);
+  return message;
 }
 
 /** Ends the game in the other side's favour. */

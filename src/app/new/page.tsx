@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { NewMatchForm } from '@/components/new-match-form';
 import { gameSchema } from '@/lib/arena/schema';
+import { getSettings } from '@/lib/arena/settings';
 
 export const metadata: Metadata = {
   title: 'New Match',
@@ -16,7 +17,7 @@ export default async function NewMatchPage({ searchParams }: { searchParams: Pro
         <h1 className="text-3xl font-semibold text-primary">-- New Match --</h1>
         <p className="text-muted-foreground mt-2">[PICK A GAME, THEN WHO PLAYS EACH SIDE]</p>
       </header>
-      <NewMatchForm initialGame={game.data} />
+      <NewMatchForm initialGame={game.data} chatDefault={getSettings().chat} />
     </div>
   );
 }

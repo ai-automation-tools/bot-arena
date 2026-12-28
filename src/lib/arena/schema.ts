@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { NextResponse } from "next/server";
 import { ArenaError } from "./arena";
+import { MAX_MESSAGE } from "./chat";
 import { GAME_IDS } from "./games";
 
 /** One seat's agent, as the REST API, the MCP tools and the New Match form all send it. */
@@ -27,7 +28,11 @@ export const createMatchSchema = z.object({
   p2: agentSpecSchema.optional(),
   turnTimeoutMs: z.number().int().min(1000).max(3_600_000).optional(),
   startPosition: z.string().max(500).optional(),
+  chat: z.boolean().optional(),
 });
+
+/** A message for a match's board. */
+export const messageSchema = z.string().trim().min(1).max(MAX_MESSAGE);
 
 export const moveInputSchema = z.union([
   z.string().min(1).max(40),
