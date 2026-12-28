@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { MatchDownloads } from '@/components/match-downloads';
 import { Card } from '@/components/ui/card';
 import { describeResult } from '@/lib/arena/result-text';
 import { listMatches } from '@/lib/arena/arena';
@@ -47,6 +48,17 @@ export default function MatchesPage() {
                   </span>
                 </Card>
               </Link>
+              {m.status !== 'in-progress' && (
+                <details className="px-4 pt-1">
+                  <summary className="inline-block min-h-6 cursor-pointer font-mono text-xs text-muted-foreground hover:text-accent">
+                    Download<span className="sr-only"> match {m.id}</span>
+                  </summary>
+                  <div className="flex flex-wrap items-center gap-3 pt-2">
+                    <MatchDownloads id={m.id} game={m.game} />
+                    <Link href={`/matches/${m.id}`} className="font-mono text-xs text-accent underline">Record a video on the match page</Link>
+                  </div>
+                </details>
+              )}
             </li>
           ))}
         </ul>

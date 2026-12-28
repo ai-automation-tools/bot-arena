@@ -41,7 +41,7 @@ import {
 export type MoveInput = string | { from: string; to: string; promotion?: string };
 
 /** A played move as a match stores it: its notation plus the game's own fields (chess: from, to, promotion). */
-export type MoveRecord = { san: string; from?: string; to?: string; promotion?: string };
+export type MoveRecord = { san: string; from?: string; to?: string; promotion?: string; /** Thinking time. Absent on games saved before 2026-12-28 and on moves played before a server restart. */ ms?: number };
 
 export interface GameDef<S = unknown, M = unknown> {
   id: string;

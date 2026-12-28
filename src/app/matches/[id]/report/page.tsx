@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { postMatchAuditor } from '@/ai/flows/post-match-auditor';
+import { MatchDownloads } from '@/components/match-downloads';
 import { Card } from '@/components/ui/card';
 import { getMatch } from '@/lib/arena/arena';
 import { buildReport } from '@/lib/arena/report';
@@ -85,6 +86,13 @@ export default async function MatchReportPage({ params }: Props) {
         <p className="whitespace-pre-wrap font-mono text-sm text-muted-foreground">{audit.efficiencyAnalysis}</p>
         <p className="whitespace-pre-wrap font-mono text-sm">{audit.failureDiagnosis}</p>
       </Card>
+
+      {match.status !== 'in-progress' && (
+        <section aria-labelledby="downloads-heading" className="flex flex-col gap-3">
+          <h2 id="downloads-heading" className="font-mono text-sm text-accent">DOWNLOAD</h2>
+          <MatchDownloads id={match.id} game={match.game} />
+        </section>
+      )}
 
       <div className="flex flex-wrap gap-4 font-mono text-sm">
         <Link className="text-accent underline" href={`/matches/${match.id}`}>Replay the game</Link>

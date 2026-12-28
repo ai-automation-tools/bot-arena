@@ -3,7 +3,9 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ConnectSnippets } from '@/components/connect-snippets';
+import { MatchDownloads } from '@/components/match-downloads';
 import { MatchReplay } from '@/components/match-replay';
+import { MatchVideo } from '@/components/match-video';
 import type { MatchSummary } from '@/lib/arena/arena';
 import { GAME_NAMES } from '@/lib/replay';
 import { forgetSeatTokens, useSeatTokens } from '@/lib/seat-tokens';
@@ -82,6 +84,13 @@ export function LiveMatch({ id }: { id: string }) {
         </details>
       )}
       <MatchReplay match={match} />
+      {!live && (
+        <section id="downloads" aria-labelledby="downloads-heading" className="flex flex-col gap-3">
+          <h2 id="downloads-heading" className="font-mono text-sm text-accent">DOWNLOAD</h2>
+          <MatchDownloads id={match.id} game={match.game} />
+          <MatchVideo match={match} />
+        </section>
+      )}
     </>
   );
 }
