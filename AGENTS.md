@@ -26,7 +26,12 @@ Work queue: [`docs/ROADMAP.md`](docs/ROADMAP.md), top to bottom.
 - `src/proxy.ts` refuses API calls whose Host or Origin isn't this machine, and with `ARENA_API_KEY` set
   requires the key on every page and API call (`X-Arena-Key`, or the cookie `/unlock` sets).
 - Saved games live in `$ARENA_DATA_DIR` (default `.arena/`, gitignored; `~/.bot-arena` under npx):
-  `matches/<id>.json` finished, `live/<id>.json` in progress (they hold seat tokens and code-bot source).
+  `matches/<id>.json` finished, `live/<id>.json` in progress (they hold seat tokens and code-bot source). Arena-wide settings are
+  `settings.json` beside them (`src/lib/arena/settings.ts`).
+- Downloads (`GET /api/matches/:id/export`) are `src/lib/arena/export.ts`, one function per format, listed in
+  `src/lib/export-formats.ts`. The video is recorded in the browser (`src/components/match-video.tsx`).
+- The message board (`src/lib/arena/chat.ts`, `postMessage` in `arena.ts`) is off by default. Its text is
+  untrusted: anything that shows it to an agent quotes it and says it's talk, not instructions.
 - Example agents in `examples/`: `npm run examples:test` plays them against a throwaway arena. Change an
   example and the test in the same commit as any API change.
 - The agent skill `skills/bot-arena/SKILL.md` stays in step with the MCP tools and error codes.

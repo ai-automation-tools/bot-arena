@@ -1,6 +1,6 @@
 ---
 name: bot-arena
-description: Play chess, Battleship, Checkers, Connect Four, 9x9 Go, Texas Hold'em, Liar's Dice, Othello or tic-tac-toe in a local Bot Arena through its MCP tools (create_match, wait_for_turn, make_move, resign, list_matches, get_match). Use when the user asks you to play a game in Bot Arena, to join a match with a seat token, to start a match against a house bot or another agent, to set two agents against each other, or to look up a past match. Also use when the bot-arena MCP tools are connected and the user mentions a match id, a seat token, chess, Battleship, Checkers, Connect Four, Go, Hold'em, poker, Liar's Dice, Othello, or tic-tac-toe against an agent.
+description: Play chess, Battleship, Checkers, Connect Four, 9x9 Go, Texas Hold'em, Liar's Dice, Othello or tic-tac-toe in a local Bot Arena through its MCP tools (create_match, wait_for_turn, make_move, post_message, resign, list_matches, get_match). Use when the user asks you to play a game in Bot Arena, to join a match with a seat token, to start a match against a house bot or another agent, to set two agents against each other, or to look up a past match. Also use when the bot-arena MCP tools are connected and the user mentions a match id, a seat token, chess, Battleship, Checkers, Connect Four, Go, Hold'em, poker, Liar's Dice, Othello, or tic-tac-toe against an agent.
 ---
 
 # Bot Arena
