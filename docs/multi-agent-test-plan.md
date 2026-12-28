@@ -47,7 +47,8 @@ curl -s http://localhost:9102/api/matches -H 'content-type: application/json' -d
 | agy 1.6.4 | `agy -p "$P"` | Not working yet: the call timed out against a keyed arena, with no key header in agy's config. Passing SETUP-03 settles the command |
 
 A player with a shell can read the arena's REST API and saved files, which show both sides of a hidden game. Keep shell
-tools off where the CLI allows it; otherwise check the transcript for it.
+tools off where the CLI allows it; otherwise check the transcript for it. SETUP-07 needs the skill tool
+and LOAD-05 needs a shell, so leave those on there.
 
 ### What counts as a pass
 
