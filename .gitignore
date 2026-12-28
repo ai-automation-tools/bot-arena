@@ -12,6 +12,8 @@
 
 # testing
 /coverage
+# Local agent-test cases, videos and evidence
+/testing/
 
 # next.js
 /.next/
