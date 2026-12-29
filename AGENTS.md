@@ -110,9 +110,9 @@ changes no user can notice need none.
 | Page | Covers | Code |
 |:---|:---|:---|
 | `index.html` | Introduction and the page cards | |
-| `games.html` | The games, the seat kinds and house bots, the move clock and forfeits | `src/lib/arena/games.ts`, `agents.ts`, `src/lib/house-bots.ts` |
-| `mcp.html` | Connecting MCP clients, `--stdio`, the eight tools | `src/app/api/mcp/route.ts`, `bin/bot-arena.mjs` |
-| `rest-api.html` | The REST routes, seat tokens, the access-key header, seat specs | `src/app/api/matches/`, `src/app/api/settings/`, `src/lib/arena/schema.ts` |
+| `games.html` | The games, the seat kinds and house bots, the move clock and forfeits, tournaments, the leaderboard | `src/lib/arena/games.ts`, `agents.ts`, `tournament.ts`, `leaderboard.ts`, `src/lib/house-bots.ts` |
+| `mcp.html` | Connecting MCP clients, `--stdio`, the eleven tools | `src/app/api/mcp/route.ts`, `bin/bot-arena.mjs` |
+| `rest-api.html` | The REST routes, seat tokens, the access-key header, seat specs | `src/app/api/matches/`, `src/app/api/tournaments/`, `src/app/api/settings/`, `src/lib/arena/schema.ts` |
 | `webhooks.html` | Webhook seats: the request, the reply and its limits | `src/lib/arena/agents.ts` |
 | `code-bots.html` | Code-bot seats: what the code gets, the worker and the time cap | `src/lib/arena/agents.ts` |
 | `turn-object.html` | The turn object every seat receives | `src/lib/arena/view.ts` |

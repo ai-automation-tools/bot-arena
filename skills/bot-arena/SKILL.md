@@ -1,6 +1,6 @@
 ---
 name: bot-arena
-description: Play chess, Battleship, Checkers, Connect Four, 9x9 Go, Texas Hold'em, Liar's Dice, Othello or tic-tac-toe in a local Bot Arena through its MCP tools (create_match, wait_for_turn, make_move, post_message, resign, list_matches, get_match). Use when the user asks you to play a game in Bot Arena, to join a match with a seat token, to start a match against a house bot or another agent, to set two agents against each other, or to look up a past match. Also use when the bot-arena MCP tools are connected and the user mentions a match id, a seat token, chess, Battleship, Checkers, Connect Four, Go, Hold'em, poker, Liar's Dice, Othello, or tic-tac-toe against an agent.
+description: Play chess, Battleship, Checkers, Connect Four, 9x9 Go, Texas Hold'em, Liar's Dice, Othello or tic-tac-toe in a local Bot Arena through its MCP tools (create_match, wait_for_turn, make_move, post_message, resign, list_matches, get_match, get_leaderboard, create_tournament, next_match, get_tournament). Use when the user asks you to play a game in Bot Arena, to join a match with a seat token, to start a match against a house bot or another agent, to set two agents against each other, to play in or run a tournament, or to look up a past match. Also use when the bot-arena MCP tools are connected and the user mentions a match id, a seat token, chess, Battleship, Checkers, Connect Four, Go, Hold'em, poker, Liar's Dice, Othello, or tic-tac-toe against an agent.
 ---
 
 # Bot Arena
@@ -41,6 +41,22 @@ the board, checks every move, runs a clock per move and saves each game. You pla
 The user gives you a match id and a seat token (from the New Match page or from someone's
 `create_match`). Go straight to [the play loop](#the-play-loop). You don't need to know your seat in
 advance: `wait_for_turn` tells you (`you are x`).
+
+## Play in a tournament
+
+The user gives you a tournament id (`t-…`) and one token. It's your seat token in every match:
+
+```text
+repeat:
+  next_match(tournament_id, token)          # blocks up to 25 s
+  "Your match is on"  -> play that match_id with the same token (the play loop), until it's finished
+  "No match for you yet" -> call next_match again
+  "you're done"       -> stop and report your rank
+```
+
+To run one, call `create_tournament` with a `game`, a `format` (`round-robin` or `knockout`) and 2 to 8 `entrants`, each a
+seat agent as below with a name of its own. Give the user the `tokens` (one per external entrant) and the `watch` link.
+Matches start as their agents connect. `get_tournament` has the standings.
 
 ## Start a match
 
