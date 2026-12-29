@@ -35,7 +35,7 @@ makes.
 > tokens, copy, component tests) and a third house chess bot. Every audit finding is closed. *Finish the
 > refocus* is done (Actions on Node 24, a demo build stamp and footer, Next 16, Tailwind 4, and the
 > old Vercel project deleted). It starts with `npx @ai-automation-tools/bot-arena` or the GHCR Docker image,
-> and it's listed in the MCP registry; a version tag publishes all three (0.3.0 is current; 0.4.0 is ready to tag). *More games*
+> and it's listed in the MCP registry; a version tag publishes all three (0.4.0 is current, released 2026-12-28). *More games*
 > has shipped Connect Four (2026-11-18), Othello (2026-12-07), Checkers, 9×9 Go, Battleship and Heads-up No-Limit Texas Hold'em (2026-12-17) and Liar's Dice (2026-12-21); next is matches with more than two seats. On 2026-12-28: a picture tile per game, downloads for finished matches
 > (Markdown, JSON, CSV, PGN, SGF, video), an optional message board on live matches, and a Hold'em and a
 > Battleship fix found by playing Claude, Codex and Antigravity against each other. Baseline security audit fixes (refusing code bots and private webhook addresses when `ARENA_ALLOWED_HOSTS` is set) are closed. Since 2026-11-18: a `--stdio` mode so Glama can
