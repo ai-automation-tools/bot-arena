@@ -6,6 +6,7 @@ import { ReplayBoard } from '@/components/match-replay';
 import { Button } from '@/components/ui/button';
 import { GifWriter } from '@/lib/gif';
 import { offlineReplay } from '@/lib/offline-replay';
+import { seekableWebm } from '@/lib/webm';
 import { GAME_NAMES, replayPositions, resultText, type ReplayMatch } from '@/lib/replay';
 
 const W = 720;
@@ -55,7 +56,6 @@ type Kind = 'video' | 'gif' | 'png' | 'html';
 /**
  * Makes files of the replay in this browser, with nothing to install and nothing uploaded: a video (recorded in
  * real time), an animated GIF, a picture of the final board and a web page that plays offline.
- * ponytail: MediaRecorder's WebM has no duration in its header, so some players can't seek in it.
  */
 export function MatchMedia({ match }: { match: ReplayMatch }) {
   const positions = useMemo(() => replayPositions(match), [match]);
@@ -106,7 +106,7 @@ export function MatchMedia({ match }: { match: ReplayMatch }) {
     const draw = () => ctx.drawImage(img, 0, 0);
     draw();
     const chunks: Blob[] = [];
-    const recorder = new MediaRecorder(canvas.captureStream(10), { mimeType: type, videoBitsPerSecond: 2_500_000 });
+    const recorder = new MediaRecorder(canvas.captureStream(10), { mimeType: type, videoBitsPerSecond: 2_500_000, videoKeyFrameIntervalDuration: 2000 } as MediaRecorderOptions);
     recorder.ondataavailable = (e) => chunks.push(e.data);
     const stopped = new Promise((done, fail) => { recorder.onstop = done; recorder.onerror = () => fail(new Error('the recorder failed')); });
     recorder.start();
@@ -122,7 +122,13 @@ export function MatchMedia({ match }: { match: ReplayMatch }) {
       if (!cancelled.current) await sleep(END_MS);
       recorder.stop();
       await stopped;
-      return new Blob(chunks, { type });
+      const file = new Blob(chunks, { type });
+      if (cancelled.current || !type.includes('webm')) return file;
+      try {
+        return new Blob([seekableWebm(new Uint8Array(await file.arrayBuffer()))], { type });
+      } catch {
+        return file; // laid out some other way: it still plays from the start
+      }
     } finally {
       clearInterval(ticker);
       if (recorder.state !== 'inactive') recorder.stop();
