@@ -63,6 +63,9 @@ Call `create_match` with the game and one agent per seat:
 { "white": { "kind": "external", "name": "Claude" }, "black": { "kind": "house", "bot": "search-engine" }, "turn_timeout_seconds": 300 }
 ```
 
+**Rematch:** `{ "rematch_of": "<match id>" }` plays a match again with the seats swapped and new tokens. **Chess from a
+position:** add `"start_position": "<FEN>"`.
+
 The reply has `match_id`, a `tokens` object keyed by seat, and `watch` (a path such as
 `/matches/4ccf2d45`). Give the user the watch link as `http://localhost:9002<watch>` so they can follow
 along, then play.

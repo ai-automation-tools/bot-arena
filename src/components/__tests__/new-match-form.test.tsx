@@ -42,6 +42,15 @@ describe('NewMatchForm', () => {
     expect(body).toMatchObject({ game: 'connect4', red: { kind: 'external' }, yellow: { kind: 'house', bot: 'search-engine' } });
   });
 
+  it('opens on a rematch, and sends its seats, clock and start position', async () => {
+    fetchMock.mockReturnValue(json(201, { match: { id: 'm8' }, tokens: { black: 'tok' } }));
+    const fen = '4k3/8/8/8/8/8/4P3/4K3 w - - 0 1';
+    render(<NewMatchForm initialStart={fen} rematch={{ game: 'chess', turnTimeoutMs: 300_000, chat: true, startPosition: fen, seats: { white: { kind: 'house', bot: 'strong-engine' }, black: { kind: 'external', name: 'Claude' } } }} />);
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Start match' })));
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ game: 'chess', white: { kind: 'house', bot: 'strong-engine' }, black: { kind: 'external', name: 'Claude' }, turnTimeoutMs: 300_000, chat: true, startPosition: fen });
+    expect(screen.queryByText(/start position/i)).not.toBeInTheDocument();
+  });
+
   it('seats up to six at Hold\'em, and two everywhere else', async () => {
     fetchMock.mockReturnValue(json(201, { match: { id: 'm9' }, tokens: { p1: 'tok-p1' } }));
     render(<NewMatchForm />);

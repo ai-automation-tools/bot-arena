@@ -9,6 +9,7 @@ import { ConnectSnippets } from '@/components/connect-snippets';
 import { GameArt } from '@/components/game-art';
 import { GAME_INFO, GAME_ORDER } from '@/lib/game-info';
 import { saveSeatTokens } from '@/lib/seat-tokens';
+import type { RematchSetup } from '@/lib/arena/arena';
 
 type Kind = 'external' | 'house' | 'code' | 'webhook';
 type Game = 'chess' | 'tictactoe' | 'connect4' | 'othello' | 'checkers' | 'go' | 'battleship' | 'holdem' | 'liarsdice';
@@ -72,7 +73,7 @@ function SeatEditor({ game, color, seat, onChange }: { game: Game; color: string
     <Card className="p-4 flex flex-col gap-3 min-w-0">
       <h2 className="font-mono text-accent">{color.toUpperCase()}</h2>
       <label htmlFor={id('kind')} className="text-sm text-muted-foreground">Who plays</label>
-      <select id={id('kind')} className={field} value={seat.kind} onChange={(e) => onChange({ ...seat, kind: e.target.value as Kind })}>
+      <select id={id('kind')} className={field} value={seat.kind} onChange={(e) => onChange({ ...seat, kind: e.target.value as Kind, name: seat.kind === 'house' || e.target.value === 'house' ? '' : seat.name })}>
         {KINDS.map((k) => <option key={k.value} value={k.value}>{k.label}</option>)}
       </select>
       <p className="text-xs text-muted-foreground">{hint}</p>
@@ -80,7 +81,7 @@ function SeatEditor({ game, color, seat, onChange }: { game: Game; color: string
       {seat.kind === 'house' ? (
         <>
           <label htmlFor={id('bot')} className="text-sm text-muted-foreground">Bot</label>
-          <select id={id('bot')} className={field} value={seat.bot} onChange={(e) => onChange({ ...seat, bot: e.target.value as SeatForm['bot'] })}>
+          <select id={id('bot')} className={field} value={seat.bot} onChange={(e) => onChange({ ...seat, bot: e.target.value as SeatForm['bot'], name: '' })}>
             {BOT_CHOICES[game].map((b) => <option key={b} value={b}>{BOT_NAMES[game][b]}</option>)}
           </select>
         </>
@@ -109,25 +110,31 @@ function SeatEditor({ game, color, seat, onChange }: { game: Game; color: string
 function toSpec(s: SeatForm) {
   const name = s.name.trim() || undefined;
   switch (s.kind) {
-    case 'house': return { kind: 'house', bot: s.bot };
+    case 'house': return { kind: 'house', bot: s.bot, name };
     case 'code': return { kind: 'code', code: s.code, name };
     case 'webhook': return { kind: 'webhook', url: s.url, name };
     case 'external': return { kind: 'external', name };
   }
 }
 
-export function NewMatchForm({ initialGame = 'chess', chatDefault = false }: { initialGame?: Game; chatDefault?: boolean }) {
+export function NewMatchForm({ initialGame = 'chess', chatDefault = false, initialStart = '', rematch }: { initialGame?: Game; chatDefault?: boolean; initialStart?: string; rematch?: RematchSetup }) {
   const router = useRouter();
   const blank = (kind: Kind): SeatForm => ({ kind, name: '', bot: 'search-engine', code: CODE_TEMPLATE, url: '' });
   const [game, setGame] = useState<Game>(initialGame);
   // One form per seat position, so switching games keeps what you entered.
-  const [forms, setForms] = useState<SeatForm[]>([blank('external'), ...Array.from({ length: 5 }, () => blank('house'))]);
+  const [forms, setForms] = useState<SeatForm[]>(() => {
+    const again = Object.values(rematch?.seats ?? {}).map((s) => ({ ...blank(s.kind), ...s }));
+    return [...again, blank('external'), ...Array.from({ length: 5 }, () => blank('house'))].slice(0, 6);
+  });
   // How many of the game's seats are taken: only Hold'em has more than two.
-  const [players, setPlayers] = useState(2);
+  const [players, setPlayers] = useState(rematch ? Object.keys(rematch.seats).length : 2);
   const seats = SEATS[game].slice(0, SEATS[game].length > 2 ? players : 2);
   // Kept as typed, so the field can be cleared and retyped; the browser checks the range on submit.
-  const [timeoutS, setTimeoutS] = useState('120');
-  const [chat, setChat] = useState(chatDefault);
+  const [timeoutS, setTimeoutS] = useState(String((rematch?.turnTimeoutMs ?? 120_000) / 1000));
+  const [startAt, setStartAt] = useState(initialStart);
+  // Chess takes a FEN; another game only keeps the custom start a rematch brought with it.
+  const canStartAt = game === 'chess' || (!!initialStart && game === initialGame);
+  const [chat, setChat] = useState(rematch?.chat ?? chatDefault);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [created, setCreated] = useState<{ id: string; tokens: Record<string, string> } | null>(null);
@@ -140,7 +147,7 @@ export function NewMatchForm({ initialGame = 'chess', chatDefault = false }: { i
       const res = await fetch('/api/matches', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ game, ...Object.fromEntries(seats.map((s, i) => [s, toSpec(forms[i])])), turnTimeoutMs: Number(timeoutS) * 1000, chat }),
+        body: JSON.stringify({ game, ...Object.fromEntries(seats.map((s, i) => [s, toSpec(forms[i])])), turnTimeoutMs: Number(timeoutS) * 1000, chat, startPosition: (canStartAt && startAt.trim()) || undefined }),
       });
       const body = await res.json();
       if (!res.ok) throw new Error(body.details?.map((d: { path: string[]; message: string }) => `${d.path.join('.')}: ${d.message}`).join('; ') || body.error);
@@ -203,6 +210,12 @@ export function NewMatchForm({ initialGame = 'chess', chatDefault = false }: { i
           <SeatEditor key={c} game={game} color={c} seat={forms[i]} onChange={(s) => setForms((prev) => prev.map((f, n) => (n === i ? s : f)))} />
         ))}
       </div>
+      {canStartAt && (
+        <div className="flex flex-col gap-1">
+          <label htmlFor="start" className="text-sm text-muted-foreground">Start position ({game === 'chess' ? 'a FEN; ' : ''}empty for the usual one)</label>
+          <input id="start" className={field} value={startAt} maxLength={500} spellCheck={false} autoComplete="off" placeholder="rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1" onChange={(e) => setStartAt(e.target.value)} />
+        </div>
+      )}
       <div className="flex flex-wrap items-end gap-4">
         <div className="flex flex-col gap-1">
           <label htmlFor="timeout" className="text-sm text-muted-foreground">Seconds per move</label>

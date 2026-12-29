@@ -69,7 +69,7 @@ export function LiveMatch({ id }: { id: string }) {
           ·{' '}
           {match.status === 'in-progress' ? <span className="text-green-400">LIVE · {match.turnTimeoutMs / 1000}s per move</span> : (
             <>
-              {match.status} · <Link className="text-accent underline" href={`/matches/${match.id}/report`}>Match report</Link>
+              {match.status} · <Link className="text-accent underline" href={`/matches/${match.id}/report`}>Match report</Link> · <Link className="text-accent underline" href={`/new?rematch=${match.id}`}>Rematch with seats swapped</Link>
             </>
           )}
         </p>
@@ -84,7 +84,7 @@ export function LiveMatch({ id }: { id: string }) {
           </div>
         </details>
       )}
-      <MatchReplay match={match} aside={<MatchChat match={match} />} />
+      <MatchReplay match={match} startFrom aside={<MatchChat match={match} />} />
       {!live && (
         <section id="downloads" aria-labelledby="downloads-heading" className="flex flex-col gap-3">
           <h2 id="downloads-heading" className="font-mono text-sm text-accent">DOWNLOAD</h2>
