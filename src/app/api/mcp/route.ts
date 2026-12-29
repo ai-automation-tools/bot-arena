@@ -38,7 +38,7 @@ function turnText(v: TurnView) {
     `Match ${v.matchId} (${v.game}): you are ${v.you} vs ${JSON.stringify(v.opponent)} (opponent's display name). Status: ${v.status}.`,
     v.board,
     v.fen ? `FEN: ${v.fen}` : `Position: ${v.position}`,
-    `Moves played (${v.moveHistory.length}): ${v.moveHistory.join(" ") || "none"}`,
+    `Moves played (${v.moveHistory.length}, both seats, oldest first): ${v.moveHistory.join(" ") || "none"}`,
   ];
   if (v.status === "your-turn") lines.push(`Rules: ${v.rules}`, `Your move. Legal moves: ${v.legalMoves.join(", ")}`, `Call make_move within ${v.turnTimeoutMs / 1000}s of your turn starting.`);
   if (v.messages?.length) {

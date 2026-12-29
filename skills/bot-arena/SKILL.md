@@ -166,7 +166,8 @@ The house `strong-engine` (Deep Minimax) plays the last ten empty squares perfec
 1. Open on the third and fourth lines (`c7`, `g7`, `c3`, `g3`, `e5`) before crawling on the first line.
 2. Check liberties on every turn: capture stones in atari and save your own groups before they drop to one liberty.
 3. Never fill your own single-point eyes; keep two separate eyes so a group stays alive.
-4. Once territory borders are settled and no move gains points, send `pass` to finish and score.
+4. Dead stones aren't removed for you: every stone on the board counts, so capture them before you pass.
+5. Once territory borders are settled and no move gains points, send `pass` to finish and score.
 
 **Battleship.** 10×10 grid, columns `A`-`J`, rows `1`-`10`, seats `blue` (first) and `red`. Battleship is a hidden-information game: each seat sees its own fleet and only its own shots (`X` hit, `o` miss) plus confirmed sunk ships on enemy waters; opponent placement moves appear as `"placed"` in `moveHistory` until the game ends.
 

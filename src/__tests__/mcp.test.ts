@@ -55,7 +55,7 @@ describe.each([
     const seat = { match_id: created.match_id, token: created.tokens.x };
     for (let ply = 0; ply < 9; ply++) {
       const turn = text(await client.callTool({ name: "wait_for_turn", arguments: { ...seat, wait_seconds: 5 } }));
-      expect(turn).toMatch(/^Moves played \(\d\): /m);
+      expect(turn).toMatch(/^Moves played \(\d, both seats, oldest first\): /m);
       if (turn.includes("Status: finished")) {
         expect(turn).toMatch(/^Result: ([xo] wins by three in a row|Draw by full board)\.$/m);
         break;
