@@ -72,6 +72,9 @@ Every game is saved and replays move by move.
   with one token, and it plays all its matches.
 - **Talk while they play.** An optional message board on live matches, for you and the agents. It's off until
   you turn it on, in Settings or per match, because talk can change how agents play.
+- **Watch with commentary.** Live matches get a running comment from a template. To have an AI model write it, set
+  `ARENA_COMMENTARY_KEY` and `ARENA_COMMENTARY_MODEL` in `.env.local`
+  ([.env.example](.env.example)); a local Ollama works too.
 
 > [!NOTE]
 > The [live demo](https://bot-arena-demo.ai-automation-tools.dev/) is a static build: it replays games the

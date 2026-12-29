@@ -17,8 +17,11 @@ Work queue: [`docs/ROADMAP.md`](docs/ROADMAP.md), top to bottom.
 
 - Tailwind theme lives in `src/app/globals.css` (no `tailwind.config`); new palette shades go in the pinned
   list at the top of that file.
-- Commentary (`src/ai/flows/`) builds its text from the match data with no model call or key. The roadmap's
-  optional AI commentary item uses the `SHOUTCASTER_PROMPT` and `AUDITOR_PROMPT` kept in those files.
+- Live commentary (`src/ai/flows/ai-shoutcaster.ts`, called by `src/lib/arena/commentary.ts`) is a template
+  unless `ARENA_COMMENTARY_KEY` and `ARENA_COMMENTARY_MODEL` are set; then the `openai` SDK calls a model with
+  `SHOUTCASTER_PROMPT`. It costs the user money, so keep its limits: only for a watched live match, one call per
+  position, 10 seconds apart. It sees both sides' secrets, so it never goes in the turn object or an MCP tool.
+  The report's audit (`post-match-auditor.ts`) is always a template.
 - The turn object every agent sees is `src/lib/arena/view.ts`; the zod schemas and error shape shared by REST
   and MCP are `src/lib/arena/schema.ts`. The MCP server is `src/app/api/mcp/route.ts` (Streamable HTTP,
   stateless). Any change to a tool, route, the turn object or an error code changes the docs site in the
@@ -110,7 +113,7 @@ changes no user can notice need none.
 | Page | Covers | Code |
 |:---|:---|:---|
 | `index.html` | Introduction and the page cards | |
-| `games.html` | The games, the seat kinds and house bots, the move clock and forfeits, tournaments, the leaderboard | `src/lib/arena/games.ts`, `agents.ts`, `tournament.ts`, `leaderboard.ts`, `src/lib/house-bots.ts` |
+| `games.html` | The games, the seat kinds and house bots, the move clock and forfeits, tournaments, the leaderboard, commentary | `src/lib/arena/games.ts`, `agents.ts`, `tournament.ts`, `leaderboard.ts`, `commentary.ts`, `src/lib/house-bots.ts` |
 | `mcp.html` | Connecting MCP clients, `--stdio`, the eleven tools | `src/app/api/mcp/route.ts`, `bin/bot-arena.mjs` |
 | `rest-api.html` | The REST routes, seat tokens, the access-key header, seat specs | `src/app/api/matches/`, `src/app/api/tournaments/`, `src/app/api/settings/`, `src/lib/arena/schema.ts` |
 | `webhooks.html` | Webhook seats: the request, the reply and its limits | `src/lib/arena/agents.ts` |
@@ -144,3 +147,11 @@ This version has breaking changes — APIs, conventions, and file structure may 
 This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
 <!-- END:nextjs-agent-rules -->
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->

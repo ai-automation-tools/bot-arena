@@ -13,6 +13,10 @@ services:
       ARENA_ALLOWED_HOSTS: ${ARENA_ALLOWED_HOSTS:-}
       # Access key for every page and API call (see .env.example). ARENA_ALLOWED_HOSTS is refused without it.
       ARENA_API_KEY: ${ARENA_API_KEY:-}
+      # Optional AI commentary on live matches (see .env.example). Off without a key and a model.
+      ARENA_COMMENTARY_KEY: ${ARENA_COMMENTARY_KEY:-}
+      ARENA_COMMENTARY_MODEL: ${ARENA_COMMENTARY_MODEL:-}
+      ARENA_COMMENTARY_URL: ${ARENA_COMMENTARY_URL:-}
     extra_hosts:
       # Lets a webhook seat reach an agent on the host as http://host.docker.internal:<port>/... (needed on Linux).
       - "host.docker.internal:host-gateway"

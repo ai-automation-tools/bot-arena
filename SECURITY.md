@@ -51,4 +51,5 @@ Especially interested in:
 
 ## Secrets
 
-Bot Arena needs none. Never commit `.env*` (gitignored except `.env.example`, which lists names only).
+Bot Arena needs none. The one it can use, `ARENA_COMMENTARY_KEY` for AI commentary, stays on the server and is sent
+only to the API you set. Never commit `.env*` (gitignored except `.env.example`, which lists names only).

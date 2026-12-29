@@ -2,8 +2,8 @@
  * @fileOverview Post-match summary, efficiency analysis and failure diagnosis.
  *
  * Template-based since Genkit was removed on 2026-10-22: the report restates the match data it
- * is given, with no model call and no API key. The roadmap's optional AI commentary item brings the AI
- * audit back; AUDITOR_PROMPT is the prompt to send it.
+ * is given, with no model call and no API key. AUDITOR_PROMPT is unused, kept for an AI audit; the live
+ * commentary (`ai-shoutcaster.ts`) is the only place a model is called.
  *
  * - postMatchAuditor - A function that handles the post-match analysis process.
  * - PostMatchAuditorInput - The input type for the postMatchAuditor function.
