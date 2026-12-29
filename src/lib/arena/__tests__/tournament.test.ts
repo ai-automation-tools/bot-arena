@@ -3,6 +3,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { getMatch, resign, submitMove, waitForTurn } from "../arena";
+import { createTournamentSchema } from "../schema";
 import { bracket, createTournament, getTournament, nextMatch, roundRobin, stopTournament, type TournamentSummary } from "../tournament";
 
 let dir: string;
@@ -144,4 +145,16 @@ it("refuses shared names, broken code, a stranger's token and an unknown tournam
   const { tournament } = createTournament({ entrants: [agent("A"), agent("B")] });
   await expect(nextMatch(tournament.id, "nope", 0)).rejects.toMatchObject({ code: "BAD_TOURNAMENT_TOKEN", status: 403 });
   await expect(nextMatch("t-0", "nope", 0)).rejects.toMatchObject({ code: "TOURNAMENT_NOT_FOUND", status: 404 });
+});
+
+it("keeps the match guards: no code bots or private webhooks on a shared arena, and a bounded clock", () => {
+  const rival = agent("A");
+  process.env.ARENA_ALLOWED_HOSTS = "arena.example";
+  try {
+    expect(() => createTournament({ entrants: [rival, { kind: "code", name: "C", code: "export default (s) => s.legalMoves[0]" }] })).toThrow(expect.objectContaining({ code: "CODE_BOTS_LOCAL_ONLY" }));
+    expect(() => createTournament({ entrants: [rival, { kind: "webhook", name: "W", url: "http://127.0.0.1:1/x" }] })).toThrow(expect.objectContaining({ code: "WEBHOOK_PRIVATE_ADDRESS" }));
+  } finally {
+    delete process.env.ARENA_ALLOWED_HOSTS;
+  }
+  expect(createTournamentSchema.safeParse({ entrants: [rival, agent("B")], turnTimeoutMs: 3_600_001 }).success).toBe(false);
 });
