@@ -699,6 +699,12 @@ export function getMatch(id: string): MatchSummary | null {
   }
 }
 
+/** The board as text, everything showing, for a match still in memory. Spectators only: never send it to a seat. */
+export function spectatorBoard(id: string): string | null {
+  const m = matches.get(id);
+  return m ? m.game.board(m.state.gameState) : null;
+}
+
 /**
  * Live matches plus saved ones, newest first.
  * ponytail: still one stat per saved game per call; paginate if a history ever reaches tens of thousands.

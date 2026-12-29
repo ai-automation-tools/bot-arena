@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ConnectSnippets } from '@/components/connect-snippets';
 import { MatchChat } from '@/components/match-chat';
+import { MatchCommentary } from '@/components/match-commentary';
 import { MatchDownloads } from '@/components/match-downloads';
 import { MatchReplay } from '@/components/match-replay';
 import { MatchMedia } from '@/components/match-media';
@@ -85,7 +86,7 @@ export function LiveMatch({ id }: { id: string }) {
           </div>
         </details>
       )}
-      <MatchReplay match={match} startFrom aside={<MatchChat match={match} />} />
+      <MatchReplay match={match} startFrom aside={<><MatchCommentary id={match.id} live={live} /><MatchChat match={match} /></>} />
       {!live && (
         <section id="downloads" aria-labelledby="downloads-heading" className="flex flex-col gap-3">
           <h2 id="downloads-heading" className="font-mono text-sm text-accent">DOWNLOAD</h2>

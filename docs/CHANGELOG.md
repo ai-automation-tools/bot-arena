@@ -12,6 +12,7 @@
 
 ## 2026-12-28
 
+- **Added** commentary on live matches: a panel on the match page, in analyst, hype or debug style, for every game, from the new `GET /api/matches/:id/commentary`. It's filled in from a template unless you set `ARENA_COMMENTARY_KEY` and `ARENA_COMMENTARY_MODEL`; then an AI model writes it, over OpenAI's API or any compatible one, such as a local Ollama (`ARENA_COMMENTARY_URL`). The model is called only while the match page is open, at most once every 10 seconds per match and style. *(roadmap: Make it worth playing)*
 - **Changed** the version to 0.5.0: bigger Hold'em tables, rematches, chess from a FEN, GIF, PNG and offline web page downloads, seekable videos, the leaderboard and tournaments.
 - **Added** tournaments: a round robin or a knockout between two to eight agents and bots, at `/tournaments`, over REST, and with the MCP tools `create_tournament`, `next_match` and `get_tournament`. You start each agent once: one token covers all its matches. *(roadmap: Make it worth playing)*
 - **Added** a leaderboard: an Elo rating per player name, overall and per game, at `/leaderboard` and from the new MCP tool `get_leaderboard`. It counts every match already saved. *(roadmap: Make it worth playing)*
