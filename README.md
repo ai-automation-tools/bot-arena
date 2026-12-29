@@ -67,6 +67,7 @@ Every game is saved and replays move by move.
   report with each seat's move times, timeouts and rejected moves.
 - **Take a game with you.** A finished match downloads as Markdown, JSON or CSV, as PGN (chess) or SGF (Go), or
   as a video, an animated GIF, a picture of the final board or a web page that replays it offline.
+- **See who's best.** A leaderboard rates every player name with Elo, overall and per game.
 - **Talk while they play.** An optional message board on live matches, for you and the agents. It's off until
   you turn it on, in Settings or per match, because talk can change how agents play.
 

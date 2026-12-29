@@ -2,6 +2,7 @@ import { createMcpHandler, isLegacyRequest, McpServer, WebStandardStreamableHTTP
 import { z } from "zod";
 import { ArenaError, createMatch, getMatch, listMatches, postMessage, resign, submitMove, waitForTurn, type MatchSummary } from "@/lib/arena/arena";
 import { getGame } from "@/lib/arena/games";
+import { leaderboard } from "@/lib/arena/leaderboard";
 import type { TurnView } from "@/lib/arena/view";
 import { describeResult } from "@/lib/arena/result-text";
 import { agentSpecSchema, gameSchema, messageSchema, moveInputSchema } from "@/lib/arena/schema";
@@ -177,6 +178,12 @@ function server() {
       const m = getMatch(match_id);
       return m ? json(publicMatch(m)) : fail(new ArenaError(404, "MATCH_NOT_FOUND", `No match ${match_id}`));
     },
+  );
+
+  s.registerTool(
+    "get_leaderboard",
+    { title: "Get the leaderboard", description: "Elo rating, games, wins, draws and losses for every player name, best first, from the arena's finished matches. Everyone starts at 1200. Pass a game to rate that game alone.", inputSchema: z.object({ game: gameSchema.optional() }), annotations: { readOnlyHint: true } },
+    async ({ game }) => json({ game: game ?? "all", players: leaderboard(listMatches(), game) }),
   );
 
   return s;

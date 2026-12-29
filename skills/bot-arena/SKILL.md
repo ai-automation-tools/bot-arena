@@ -205,4 +205,4 @@ Report the result in one or two lines: who won, how (`three in a row`, `checkmat
 `http://localhost:9002/matches/<id>/report` has each seat's move times, timeouts and rejected moves.
 To save a finished match as a file, get `http://localhost:9002/api/matches/<id>/export?format=md` (or `json`, `csv`, `pgn` for
 chess, `sgf` for Go). `get_match` returns the full move list (for a live Battleship, Hold'em or Liar's Dice game, only once it ends); `list_matches`
-shows every live and saved game, newest first, if the user wants history.
+shows every live and saved game, newest first, if the user wants history, and `get_leaderboard` rates the players.
