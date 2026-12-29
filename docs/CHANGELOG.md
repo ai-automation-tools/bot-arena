@@ -12,6 +12,8 @@
 
 ## 2026-12-28
 
+- **Added** three more downloads on the match page, made in the browser like the video: an animated GIF, a PNG of the final board, and the replay as one web page that works offline. *(roadmap: Make it worth playing)*
+- **Fixed** chess videos: the board ran a move behind the caption, so the last move never showed.
 - **Added** rematches with the seats swapped, and chess from any FEN: links on the match page, a Start position field on New Match, and `rematch_of` and `start_position` in `create_match` (`rematchOf` over REST). Saved matches now name a house bot by id too. *(roadmap: Make it worth playing)*
 - **Added** Texas Hold'em for three to six players, with side pots: seats `p3` to `p6` in `create_match` and `POST /api/matches`, and a Players field on New Match. A player who times out, forfeits or resigns leaves the table and the rest play on. The turn object gains `players` (every seat's name) and `out`, and `p3` to `p6` sent for another game is refused with `UNKNOWN_SEAT`. *(roadmap: More games)*
 - **Changed** Version 0.4.0 released to npm, GHCR and the MCP registry.
