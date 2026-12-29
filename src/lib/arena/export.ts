@@ -2,7 +2,7 @@ import { Chess } from "chess";
 import { goScore } from "../protocols/go";
 import type { ExportFormat } from "../export-formats";
 import type { MatchSummary } from "./arena";
-import { getGame } from "./games";
+import { getGame, leftMove } from "./games";
 import { buildReport, headline } from "./report";
 
 /** A finished match as a file. Player names are whatever the match creator typed, so each format escapes them. */
@@ -21,6 +21,11 @@ function replay(m: MatchSummary) {
   const game = getGame(m.game);
   let state = game.create(m.startPosition);
   const moves = m.moves.map(({ san, ms }) => {
+    const left = game.leave && Object.keys(m.players).find((s) => san === leftMove(s));
+    if (left) {
+      state = game.leave!(state, left);
+      return { seat: left, san, ms };
+    }
     const seat = game.protocol.getNextPlayer(state, "");
     const parsed = game.parse(state, san);
     if ("error" in parsed) throw new Error(`saved move ${san} no longer replays: ${parsed.error}`);

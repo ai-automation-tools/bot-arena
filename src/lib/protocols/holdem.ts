@@ -2,17 +2,20 @@ import type { MatchResult, ProtocolDefinition } from "../match-runner";
 import { seededRng, type Rng } from "../house-bots";
 
 /**
- * Heads-up No-Limit Texas Hold'em for Bot Arena. Seats are `"p1"` and `"p2"`.
+ * No-Limit Texas Hold'em for Bot Arena, for two to six seats: `"p1"` to `"p6"`.
  *
  * A match is a fixed number of hands (default 10) starting at 1,000 chips each with 5/10 blinds.
  * Every hand's 52-card deck is shuffled from the match seed and hand number, so a match replays
- * identically from its startPosition. In heads-up play the Button posts the Small Blind (5) and
- * acts first preflop; the Big Blind (10) acts first on the flop, turn and river. Actions are
- * `fold`, `check`, `call`, `bet <amount>`, and `raise <total>` (plus `all-in` alias). Each seat's
- * turn view hides the match seed and the opponent's hole cards until the match finishes.
+ * identically from its startPosition. The two seats after the button post the blinds and the seat after
+ * them acts first; heads-up the button posts the Small Blind and acts first preflop, last after that.
+ * Actions are `fold`, `check`, `call`, `bet <amount>`, and `raise <total>` (plus `all-in` alias). A seat
+ * with no chips left is out. Each seat's turn view hides the match seed and the other seats' hole cards
+ * until the match finishes.
  */
 
-export type HoldemSeat = "p1" | "p2";
+export const HOLDEM_SEATS = ["p1", "p2", "p3", "p4", "p5", "p6"] as const;
+export type HoldemSeat = (typeof HOLDEM_SEATS)[number];
+type PerSeat<T> = Partial<Record<HoldemSeat, T>>;
 export type Street = "preflop" | "flop" | "turn" | "river" | "showdown";
 
 export const START_STACK = 1000;
@@ -127,26 +130,32 @@ export function evaluateHand(cards: readonly string[]): HandEval {
 
 export interface HandSummary {
   hand: number;
+  /** The seat that took every chip in the pot, or null when it was split or side pots went to different seats. */
   winner: HoldemSeat | null;
   pot: number;
   reason: string;
-  showdown: {
-    board: string[];
-    p1: { cards: [string, string]; rank: string };
-    p2: { cards: [string, string]; rank: string };
-  } | null;
+  /** Chips each seat took, in matches of three or more seats. */
+  won?: PerSeat<number>;
+  /** The full board and the hands shown (nobody who folded); null when everyone else folded. */
+  showdown: ({ board: string[] } & PerSeat<{ cards: [string, string]; rank: string }>) | null;
 }
 
 export interface HoldemState {
   seed: number;
   maxHands: number;
   handNumber: number;
+  /** Every seat of the match in table order, busted ones included. */
+  seats: HoldemSeat[];
+  /** Seats still holding cards in this hand. */
+  live: HoldemSeat[];
   button: HoldemSeat;
   currentPlayer: HoldemSeat;
   street: Street;
   stacks: Record<HoldemSeat, number>;
   pot: number;
   streetBet: Record<HoldemSeat, number>;
+  /** Chips put in over the whole hand: what side pots are built from. */
+  committed: Record<HoldemSeat, number>;
   currentBet: number;
   lastRaiseSize: number;
   actedThisStreet: Record<HoldemSeat, boolean>;
@@ -154,6 +163,7 @@ export interface HoldemState {
   board: string[];
   /** All 5 pre-shuffled community cards for this hand (hidden until their street is dealt). */
   deckBoard: [string, string, string, string, string];
+  /** Hole cards of every seat dealt into this hand. */
   hole: Record<HoldemSeat, [string, string]>;
   lastHand: HandSummary | null;
   finished: boolean;
@@ -164,7 +174,14 @@ export interface HoldemMove {
   notation: string;
 }
 
-const otherSeat = (s: HoldemSeat): HoldemSeat => (s === "p1" ? "p2" : "p1");
+const perSeat = <T>(seats: readonly HoldemSeat[], value: (s: HoldemSeat) => T) =>
+  Object.fromEntries(seats.map((s) => [s, value(s)])) as Record<HoldemSeat, T>;
+
+/** The seats in turn order, starting after `from` and ending on it. */
+function after(seats: readonly HoldemSeat[], from: HoldemSeat): HoldemSeat[] {
+  const i = seats.indexOf(from) + 1;
+  return [...seats.slice(i), ...seats.slice(0, i)];
+}
 
 function shuffleDeck(seed: number, handNumber: number): string[] {
   const handSeed = ((seed ^ Math.imul(handNumber, 0x9e3779b1)) >>> 0) || 1;
@@ -177,141 +194,173 @@ function shuffleDeck(seed: number, handNumber: number): string[] {
   return deck;
 }
 
-function resolveShowdown(
-  seed: number,
-  maxHands: number,
-  handNumber: number,
-  button: HoldemSeat,
-  stacks: Record<HoldemSeat, number>,
-  pot: number,
-  hole: Record<HoldemSeat, [string, string]>,
-  deckBoard: [string, string, string, string, string],
-  moveHistory: string[],
-): HoldemState {
-  const e1 = evaluateHand([...hole.p1, ...deckBoard]);
-  const e2 = evaluateHand([...hole.p2, ...deckBoard]);
-  const nextStacks = { ...stacks };
-  let winner: HoldemSeat | null = null;
-  let reason: string;
+/** Out of the match: no chips left and no hand in play. */
+export const holdemOut = (state: HoldemState, seat: string) => state.stacks[seat as HoldemSeat] === 0 && !state.live.includes(seat as HoldemSeat);
 
-  if (e1.score > e2.score) {
-    winner = "p1";
-    nextStacks.p1 += pot;
-    reason = e1.name;
-  } else if (e2.score > e1.score) {
-    winner = "p2";
-    nextStacks.p2 += pot;
-    reason = e2.name;
-  } else {
-    const half = Math.floor(pot / 2);
-    const odd = pot % 2;
-    const oop = otherSeat(button);
-    nextStacks.p1 += half + (oop === "p1" ? odd : 0);
-    nextStacks.p2 += half + (oop === "p2" ? odd : 0);
-    reason = `split pot (${e1.name})`;
+function needsToAct(s: HoldemState, seat: HoldemSeat): boolean {
+  if (!s.live.includes(seat)) return false;
+  const facing = s.streetBet[seat] < s.currentBet;
+  if (s.stacks[seat] === 0) {
+    // Two-seat matches let a player raise someone already all-in, who then answers with no chips to add.
+    // Kept so every saved heads-up match still replays; tables of three or more don't offer that raise.
+    return s.seats.length === 2 && facing && !s.actedThisStreet[seat];
   }
+  // With nobody left who could call, there is nothing to bet at.
+  return facing || (!s.actedThisStreet[seat] && s.live.some((o) => o !== seat && s.stacks[o] > 0));
+}
 
-  const lastHand: HandSummary = {
-    hand: handNumber,
-    winner,
-    pot,
-    reason,
-    showdown: {
-      board: [...deckBoard],
-      p1: { cards: [...hole.p1] as [string, string], rank: e1.name },
-      p2: { cards: [...hole.p2] as [string, string], rank: e2.name },
-    },
-  };
-
-  if (nextStacks.p1 === 0 || nextStacks.p2 === 0 || handNumber >= maxHands) {
-    return {
-      seed,
-      maxHands,
-      handNumber,
-      button,
-      currentPlayer: button,
-      street: "showdown",
-      stacks: nextStacks,
-      pot: 0,
-      streetBet: { p1: 0, p2: 0 },
+/** Moves on after an action: the next seat that owes one, the next street, or the end of the hand. */
+function proceed(s: HoldemState, order: HoldemSeat[]): HoldemState {
+  if (s.live.length === 1) {
+    const [winner] = s.live;
+    const lastHand: HandSummary = {
+      hand: s.handNumber, winner, pot: s.pot, reason: "fold",
+      ...(s.seats.length > 2 ? { won: { [winner]: s.pot } } : {}),
+      showdown: null,
+    };
+    return endHand({ ...s, stacks: { ...s.stacks, [winner]: s.stacks[winner] + s.pot } }, lastHand);
+  }
+  const next = order.find((seat) => needsToAct(s, seat));
+  if (next) return { ...s, currentPlayer: next };
+  if (s.street === "river" || s.live.filter((seat) => s.stacks[seat] > 0).length < 2) return showdown(s);
+  const street: Street = s.street === "preflop" ? "flop" : s.street === "flop" ? "turn" : "river";
+  return proceed(
+    {
+      ...s,
+      street,
+      board: s.deckBoard.slice(0, street === "flop" ? 3 : street === "turn" ? 4 : 5),
+      streetBet: perSeat(s.seats, () => 0),
       currentBet: 0,
       lastRaiseSize: BIG_BLIND,
-      actedThisStreet: { p1: true, p2: true },
-      board: [...deckBoard],
-      deckBoard,
-      hole,
+      actedThisStreet: perSeat(s.seats, () => false),
+    },
+    after(s.seats, s.button), // Postflop the first live seat after the button acts first.
+  );
+}
+
+/** Compares the live hands for the main pot and every side pot, and pays them. */
+function showdown(s: HoldemState): HoldemState {
+  const stacks = { ...s.stacks };
+  const committed = { ...s.committed };
+  let pot = s.pot;
+  // Give back what nobody could call: the part of the biggest bet above the next biggest.
+  const [most, second] = [...s.seats].sort((a, b) => committed[b] - committed[a]);
+  if (s.live.includes(most) && committed[most] > committed[second]) {
+    const excess = committed[most] - committed[second];
+    stacks[most] += excess;
+    committed[most] -= excess;
+    pot -= excess;
+  }
+
+  const evals = perSeat(s.live, (seat) => evaluateHand([...s.hole[seat], ...s.deckBoard]));
+  const won = perSeat(s.seats, () => 0);
+  const levels = [...new Set(s.live.map((seat) => committed[seat]))].sort((a, b) => a - b);
+  let floor = 0;
+  let winners: HoldemSeat[] = [];
+  for (const [i, level] of levels.entries()) {
+    const ceiling = i === levels.length - 1 ? Infinity : level; // chips a seat that left had in above the top go with the last pot
+    const chips = s.seats.reduce((sum, seat) => sum + Math.max(0, Math.min(committed[seat], ceiling) - floor), 0);
+    const eligible = after(s.seats, s.button).filter((seat) => s.live.includes(seat) && committed[seat] >= level);
+    const best = Math.max(...eligible.map((seat) => evals[seat].score));
+    winners = eligible.filter((seat) => evals[seat].score === best);
+    const share = Math.floor(chips / winners.length);
+    // Odd chips go one each to the first winners after the button.
+    winners.forEach((seat, n) => (won[seat] += share + (n < chips % winners.length ? 1 : 0)));
+    floor = level;
+  }
+  for (const seat of s.seats) stacks[seat] += won[seat];
+
+  const paid = s.seats.filter((seat) => won[seat] > 0);
+  const lastHand: HandSummary = {
+    hand: s.handNumber,
+    winner: paid.length === 1 ? paid[0] : null,
+    pot,
+    reason: paid.length === 1
+      ? evals[paid[0]].name
+      : levels.length === 1
+        ? `split pot (${evals[winners[0]].name})`
+        : `side pots: ${paid.map((seat) => `${seat} won ${won[seat]} (${evals[seat].name})`).join(", ")}`,
+    ...(s.seats.length > 2 ? { won: Object.fromEntries(paid.map((seat) => [seat, won[seat]])) } : {}),
+    showdown: { board: [...s.deckBoard], ...perSeat(s.live, (seat) => ({ cards: [...s.hole[seat]] as [string, string], rank: evals[seat].name })) },
+  };
+  return endHand({ ...s, stacks, street: "showdown", board: [...s.deckBoard], currentPlayer: s.button }, lastHand);
+}
+
+/** The pot is paid: deal the next hand, or finish when the hands or the opponents have run out. */
+function endHand(s: HoldemState, lastHand: HandSummary): HoldemState {
+  const alive = s.seats.filter((seat) => s.stacks[seat] > 0);
+  if (alive.length < 2 || s.handNumber >= s.maxHands) {
+    return {
+      ...s,
+      pot: 0,
+      streetBet: perSeat(s.seats, () => 0),
+      currentBet: 0,
+      lastRaiseSize: BIG_BLIND,
+      actedThisStreet: perSeat(s.seats, () => true),
       lastHand,
       finished: true,
-      moveHistory,
     };
   }
-  return dealHand(seed, maxHands, handNumber + 1, otherSeat(button), nextStacks, lastHand, moveHistory);
+  return dealHand(s, s.handNumber + 1, after(s.seats, s.button).find((seat) => s.stacks[seat] > 0)!, s.stacks, lastHand);
 }
 
 function dealHand(
-  seed: number,
-  maxHands: number,
+  match: Pick<HoldemState, "seed" | "maxHands" | "seats" | "moveHistory">,
   handNumber: number,
   button: HoldemSeat,
   startStacks: Record<HoldemSeat, number>,
   lastHand: HandSummary | null,
-  moveHistory: string[],
 ): HoldemState {
-  const deck = shuffleDeck(seed, handNumber);
-  const sbSeat = button;
-  const bbSeat = otherSeat(button);
-  const hole: Record<HoldemSeat, [string, string]> = {
-    [sbSeat]: [deck[0], deck[2]],
-    [bbSeat]: [deck[1], deck[3]],
-  } as Record<HoldemSeat, [string, string]>;
-  const deckBoard: [string, string, string, string, string] = [deck[4], deck[5], deck[6], deck[7], deck[8]];
+  const { seats } = match;
+  const deck = shuffleDeck(match.seed, handNumber);
+  const order = after(seats, button).filter((seat) => startStacks[seat] > 0);
+  const n = order.length;
+  // Heads-up the button posts the small blind; otherwise the next two seats post.
+  if (n === 2) order.reverse();
+  const [sbSeat, bbSeat] = order;
+  const hole = Object.fromEntries(order.map((seat, i) => [seat, [deck[i], deck[i + n]]])) as HoldemState["hole"];
+  const deckBoard = deck.slice(2 * n, 2 * n + 5) as HoldemState["deckBoard"];
 
   const stacks = { ...startStacks };
-  const sbPosted = Math.min(SMALL_BLIND, stacks[sbSeat]);
-  const bbPosted = Math.min(BIG_BLIND, stacks[bbSeat]);
-  stacks[sbSeat] -= sbPosted;
-  stacks[bbSeat] -= bbPosted;
-  const streetBet: Record<HoldemSeat, number> = { [sbSeat]: sbPosted, [bbSeat]: bbPosted } as Record<HoldemSeat, number>;
-  let pot = sbPosted + bbPosted;
-
-  // If a player is already all-in on the blind and no further betting is possible, refund uncallable blind excess and run out.
-  if (stacks[sbSeat] === 0 || (stacks[bbSeat] === 0 && sbPosted >= bbPosted)) {
-    const matched = Math.min(sbPosted, bbPosted);
-    if (sbPosted > matched) { stacks[sbSeat] += sbPosted - matched; pot -= sbPosted - matched; }
-    if (bbPosted > matched) { stacks[bbSeat] += bbPosted - matched; pot -= bbPosted - matched; }
-    return resolveShowdown(seed, maxHands, handNumber, button, stacks, pot, hole, deckBoard, moveHistory);
+  const streetBet = perSeat(seats, () => 0);
+  for (const [seat, blind] of [[sbSeat, SMALL_BLIND], [bbSeat, BIG_BLIND]] as const) {
+    streetBet[seat] = Math.min(blind, stacks[seat]);
+    stacks[seat] -= streetBet[seat];
   }
 
-  return {
-    seed,
-    maxHands,
+  const state: HoldemState = {
+    ...match,
     handNumber,
+    live: seats.filter((seat) => order.includes(seat)),
     button,
-    currentPlayer: sbSeat, // Heads-up: Button/SB acts first preflop.
+    currentPlayer: sbSeat,
     street: "preflop",
     stacks,
-    pot,
+    pot: streetBet[sbSeat] + streetBet[bbSeat],
     streetBet,
-    currentBet: Math.max(sbPosted, bbPosted),
+    committed: { ...streetBet },
+    currentBet: n === 2 ? Math.max(streetBet[sbSeat], streetBet[bbSeat]) : BIG_BLIND,
     lastRaiseSize: BIG_BLIND,
-    actedThisStreet: { p1: false, p2: false },
+    actedThisStreet: perSeat(seats, () => false),
     board: [],
     deckBoard,
     hole,
     lastHand,
     finished: false,
-    moveHistory,
   };
+  // Heads-up with a blind all-in and nothing left to call: straight to the showdown.
+  if (n === 2 && (stacks[sbSeat] === 0 || (stacks[bbSeat] === 0 && streetBet[sbSeat] >= streetBet[bbSeat]))) return showdown(state);
+  return proceed(state, after(seats, bbSeat)); // Preflop the seat after the big blind acts first; heads-up that's the button.
 }
 
-function parseStartSpec(start?: string): { seed: number; maxHands: number } {
+function parseStartSpec(start?: string): { seed: number; maxHands: number; players?: number } {
   if (start === undefined || start.trim() === "") {
     return { seed: (Math.floor(Math.random() * 0x7fffffff) + 1) >>> 0, maxHands: DEFAULT_HANDS };
   }
   const s = start.trim();
-  // JSON position string (saved match / replay / resume).
+  // JSON position string (saved match / replay / resume). Two-seat matches carry no `players`.
   if (s.startsWith("{")) {
-    let parsed: { seed?: unknown; hands?: unknown };
+    let parsed: { seed?: unknown; hands?: unknown; players?: unknown };
     try {
       parsed = JSON.parse(s);
     } catch {
@@ -324,7 +373,7 @@ function parseStartSpec(start?: string): { seed: number; maxHands: number } {
     if (!Number.isInteger(hands) || hands < 1 || hands > 100) {
       throw new Error("Bad Hold'em start position: hands must be an integer from 1 to 100");
     }
-    return { seed: parsed.seed, maxHands: hands };
+    return { seed: parsed.seed, maxHands: hands, players: parsed.players === undefined ? 2 : Number(parsed.players) };
   }
   // Plain integer seed or "seed=42" / "seed=42;hands=6".
   if (/^\d+$/.test(s)) {
@@ -344,9 +393,14 @@ function parseStartSpec(start?: string): { seed: number; maxHands: number } {
   throw new Error("Bad Hold'em start position: send a positive seed like '42' or 'seed=42;hands=10'");
 }
 
-export function createHoldemState(start?: string): HoldemState {
-  const { seed, maxHands } = parseStartSpec(start);
-  return dealHand(seed, maxHands, 1, "p1", { p1: START_STACK, p2: START_STACK }, null, []);
+/** A new match. `players` is the number of seats taken; a saved startPosition carries its own. */
+export function createHoldemState(start?: string, players?: number): HoldemState {
+  const spec = parseStartSpec(start);
+  const n = spec.players ?? players ?? 2;
+  if (!Number.isInteger(n) || n < 2 || n > HOLDEM_SEATS.length) throw new Error(`Bad Hold'em start position: players must be 2 to ${HOLDEM_SEATS.length}`);
+  if (players !== undefined && players !== n) throw new Error(`Bad Hold'em start position: it's for ${n} players, not ${players}`);
+  const seats = HOLDEM_SEATS.slice(0, n);
+  return dealHand({ seed: spec.seed, maxHands: spec.maxHands, seats, moveHistory: [] }, 1, "p1", perSeat(seats, () => START_STACK), null);
 }
 
 export interface BettingBounds {
@@ -362,20 +416,21 @@ export interface BettingBounds {
 
 export function bettingBounds(state: HoldemState): BettingBounds {
   const actor = state.currentPlayer;
-  const opp = otherSeat(actor);
   const stack = state.stacks[actor];
   const myBet = state.streetBet[actor];
-  const toCall = Math.max(0, state.streetBet[opp] - myBet);
 
   if (state.finished) {
     return { toCall: 0, pot: state.pot, stack, currentBet: 0, minBet: null, maxBet: null, minRaiseTo: null, maxRaiseTo: null };
   }
+  const toCall = Math.max(0, state.currentBet - myBet);
   if (state.currentBet === 0) {
     const minBet = stack > 0 ? Math.min(BIG_BLIND, stack) : null;
     const maxBet = stack > 0 ? stack : null;
     return { toCall: 0, pot: state.pot, stack, currentBet: 0, minBet, maxBet, minRaiseTo: null, maxRaiseTo: null };
   }
-  const canRaise = stack > toCall;
+  // Raising needs someone with chips to answer it (see needsToAct for the two-seat exception).
+  // ponytail: an all-in raise below the minimum reopens the betting; strict rules wouldn't let seats that already acted re-raise.
+  const canRaise = stack > toCall && (state.seats.length === 2 || state.live.some((s) => s !== actor && state.stacks[s] > 0));
   const maxRaiseTo = canRaise ? myBet + stack : null;
   const minRaiseTo = canRaise ? Math.min(myBet + stack, state.currentBet + Math.max(state.lastRaiseSize, BIG_BLIND)) : null;
   return { toCall, pot: state.pot, stack, currentBet: state.currentBet, minBet: null, maxBet: null, minRaiseTo, maxRaiseTo };
@@ -468,140 +523,72 @@ export function parseHoldemMove(state: HoldemState, input: unknown): { move: Hol
   return { error: `Illegal or unreadable action ${JSON.stringify(input)}. Legal actions include: ${legal.join(", ")}` };
 }
 
-function advanceStreet(state: HoldemState, moveHistory: string[]): HoldemState {
-  if (state.stacks.p1 === 0 || state.stacks.p2 === 0 || state.street === "river") {
-    return resolveShowdown(state.seed, state.maxHands, state.handNumber, state.button, state.stacks, state.pot, state.hole, state.deckBoard, moveHistory);
-  }
-  const nextStreet: Street = state.street === "preflop" ? "flop" : state.street === "flop" ? "turn" : "river";
-  const count = nextStreet === "flop" ? 3 : nextStreet === "turn" ? 4 : 5;
-  return {
+/** How the move list records a seat that left the table (see `leaveHoldem`). Never a move a player can send. */
+const LEFT = /^(p[1-6]) out$/;
+
+/**
+ * Takes a seat out of a match of three or more: it resigned or forfeited. Its hand is folded, what it already
+ * bet stays in the pot, and its other chips leave the game. The rest play on.
+ */
+export function leaveHoldem(state: HoldemState, seat: HoldemSeat): HoldemState {
+  if (state.finished || !state.seats.includes(seat) || holdemOut(state, seat)) throw new Error(`${seat} isn't in this Hold'em match`);
+  const next: HoldemState = {
     ...state,
-    street: nextStreet,
-    board: state.deckBoard.slice(0, count),
-    currentPlayer: otherSeat(state.button), // Postflop: Big Blind (out of position) acts first.
-    streetBet: { p1: 0, p2: 0 },
-    currentBet: 0,
-    lastRaiseSize: BIG_BLIND,
-    actedThisStreet: { p1: false, p2: false },
-    moveHistory,
+    live: state.live.filter((s) => s !== seat),
+    stacks: { ...state.stacks, [seat]: 0 },
+    moveHistory: [...state.moveHistory, `${seat} out`],
   };
+  const order = after(state.seats, state.currentPlayer);
+  return proceed(next, [state.currentPlayer, ...order]); // still the same seat's turn, unless it's the one that left
 }
 
 export function applyHoldemMove(state: HoldemState, notation: string): HoldemState {
+  const left = LEFT.exec(notation);
+  if (left) return leaveHoldem(state, left[1] as HoldemSeat);
   const parsed = parseHoldemMove(state, notation);
   if ("error" in parsed) throw new Error(`Illegal Hold'em move ${JSON.stringify(notation)}: ${parsed.error}`);
   const action = parsed.san;
   const actor = state.currentPlayer;
-  const opp = otherSeat(actor);
-  const moveHistory = [...state.moveHistory, action];
-  const stacks = { ...state.stacks };
-  const streetBet = { ...state.streetBet };
-  const acted = { ...state.actedThisStreet };
-  let pot = state.pot;
+  const next: HoldemState = { ...state, actedThisStreet: { ...state.actedThisStreet, [actor]: true }, moveHistory: [...state.moveHistory, action] };
+  const put = (chips: number) => {
+    next.stacks = { ...state.stacks, [actor]: state.stacks[actor] - chips };
+    next.streetBet = { ...state.streetBet, [actor]: state.streetBet[actor] + chips };
+    next.committed = { ...state.committed, [actor]: state.committed[actor] + chips };
+    next.pot = state.pot + chips;
+  };
 
   if (action === "fold") {
-    stacks[opp] += pot;
-    const lastHand: HandSummary = { hand: state.handNumber, winner: opp, pot, reason: "fold", showdown: null };
-    if (stacks.p1 === 0 || stacks.p2 === 0 || state.handNumber >= state.maxHands) {
-      return {
-        ...state,
-        stacks,
-        pot: 0,
-        streetBet: { p1: 0, p2: 0 },
-        currentBet: 0,
-        actedThisStreet: { p1: true, p2: true },
-        lastHand,
-        finished: true,
-        moveHistory,
-      };
-    }
-    return dealHand(state.seed, state.maxHands, state.handNumber + 1, otherSeat(state.button), stacks, lastHand, moveHistory);
+    next.live = state.live.filter((s) => s !== actor);
+  } else if (action === "call") {
+    put(Math.min(state.currentBet - state.streetBet[actor], state.stacks[actor]));
+  } else if (action !== "check") {
+    // "bet <amount>" or "raise <street total>": the others owe an answer again.
+    const total = Number(action.split(" ")[1]);
+    put(total - state.streetBet[actor]);
+    next.currentBet = total;
+    next.lastRaiseSize = Math.max(state.lastRaiseSize, total - state.currentBet);
+    next.actedThisStreet = perSeat(state.seats, (s) => s === actor);
   }
-
-  if (action === "check") {
-    acted[actor] = true;
-    const next: HoldemState = { ...state, actedThisStreet: acted, currentPlayer: opp, moveHistory };
-    return acted[opp] ? advanceStreet(next, moveHistory) : next;
-  }
-
-  if (action === "call") {
-    const toCall = Math.max(0, streetBet[opp] - streetBet[actor]);
-    const put = Math.min(toCall, stacks[actor]);
-    stacks[actor] -= put;
-    streetBet[actor] += put;
-    pot += put;
-    // Refund uncallable overbet if actor called all-in for less than opponent's bet.
-    if (streetBet[actor] < streetBet[opp]) {
-      const excess = streetBet[opp] - streetBet[actor];
-      stacks[opp] += excess;
-      streetBet[opp] -= excess;
-      pot -= excess;
-    }
-    acted[actor] = true;
-    const next: HoldemState = { ...state, stacks, streetBet, pot, currentBet: streetBet[actor], actedThisStreet: acted, currentPlayer: opp, moveHistory };
-    if (stacks.p1 === 0 || stacks.p2 === 0) {
-      return resolveShowdown(state.seed, state.maxHands, state.handNumber, state.button, stacks, pot, state.hole, state.deckBoard, moveHistory);
-    }
-    return acted[opp] ? advanceStreet(next, moveHistory) : next;
-  }
-
-  if (action.startsWith("bet ")) {
-    const amt = Number(action.slice(4));
-    stacks[actor] -= amt;
-    streetBet[actor] += amt;
-    pot += amt;
-    acted[actor] = true;
-    acted[opp] = false;
-    return {
-      ...state,
-      stacks,
-      streetBet,
-      pot,
-      currentBet: streetBet[actor],
-      lastRaiseSize: Math.max(BIG_BLIND, amt),
-      actedThisStreet: acted,
-      currentPlayer: opp,
-      moveHistory,
-    };
-  }
-
-  // raise <total>
-  const raiseTo = Number(action.slice(6));
-  const added = raiseTo - streetBet[actor];
-  const raiseDelta = raiseTo - state.currentBet;
-  stacks[actor] -= added;
-  streetBet[actor] = raiseTo;
-  pot += added;
-  acted[actor] = true;
-  acted[opp] = false;
-  return {
-    ...state,
-    stacks,
-    streetBet,
-    pot,
-    currentBet: raiseTo,
-    lastRaiseSize: Math.max(state.lastRaiseSize, raiseDelta),
-    actedThisStreet: acted,
-    currentPlayer: opp,
-    moveHistory,
-  };
+  return proceed(next, after(state.seats, actor));
 }
 
 // ---------------------------------------------------------------- per-seat & spectator views
 
+/** The seat a view is for, or undefined for a spectator. */
+const viewer = (state: HoldemState, seat?: string) => state.seats.find((s) => s === seat);
+
 /**
  * Compact JSON position string.
- * - With `seat`: hides `seed` and masks the opponent's hole cards as `["??", "??"]`.
- * - Without `seat` (spectator, replay, saved match): includes `seed` and reveals both hands.
+ * - With `seat`: hides `seed` and masks the other seats' hole cards as `["??", "??"]`.
+ * - Without `seat` (spectator, replay, saved match): includes `seed` and reveals every hand.
  */
 export function holdemPosition(state: HoldemState, seat?: string): string {
-  const isSeat = seat === "p1" || seat === "p2";
-  const hole = isSeat
-    ? { p1: seat === "p1" ? state.hole.p1 : ["??", "??"], p2: seat === "p2" ? state.hole.p2 : ["??", "??"] }
-    : state.hole;
+  const you = viewer(state, seat);
+  const hole = you ? Object.fromEntries(Object.entries(state.hole).map(([s, cards]) => [s, s === you ? cards : ["??", "??"]])) : state.hole;
   return JSON.stringify({
-    ...(isSeat ? {} : { seed: state.seed }),
+    ...(you ? {} : { seed: state.seed }),
     hands: state.maxHands,
+    ...(state.seats.length > 2 ? { players: state.seats.length, live: state.live } : {}),
     hand: state.handNumber,
     street: state.street,
     button: state.button,
@@ -615,27 +602,36 @@ export function holdemPosition(state: HoldemState, seat?: string): string {
   });
 }
 
+/** "BTN/SB", "BB" and so on, for the seats that have one. */
+export function holdemRole(dealt: readonly HoldemSeat[], button: HoldemSeat, seat: HoldemSeat): string {
+  if (dealt.length === 2) return seat === button ? "BTN/SB" : "BB";
+  return ["SB", "BB"][after(dealt, button).indexOf(seat)] ?? (seat === button ? "BTN" : "");
+}
+
 export function holdemBoardText(state: HoldemState, seat?: string): string {
-  const isSeat = seat === "p1" || seat === "p2";
-  const cards = (s: HoldemSeat) => (!isSeat || seat === s ? state.hole[s].join(" ") : "?? ??");
-  const role = (s: HoldemSeat) => (state.button === s ? "BTN/SB" : "BB");
-  const boardStr = state.board.length ? state.board.join(" ") : "(none yet)";
+  const you = viewer(state, seat);
+  const dealt = state.seats.filter((s) => state.hole[s]);
   const lines = [
     `Hand ${state.handNumber}/${state.maxHands} · ${state.street.toUpperCase()} · Pot: ${state.pot} · Blinds: ${SMALL_BLIND}/${BIG_BLIND}`,
-    `Board: ${boardStr}`,
-    `p1 (${role("p1")}): [${cards("p1")}]  stack ${state.stacks.p1}  bet ${state.streetBet.p1}${state.currentPlayer === "p1" && !state.finished ? "  <-- to act" : ""}`,
-    `p2 (${role("p2")}): [${cards("p2")}]  stack ${state.stacks.p2}  bet ${state.streetBet.p2}${state.currentPlayer === "p2" && !state.finished ? "  <-- to act" : ""}`,
+    `Board: ${state.board.length ? state.board.join(" ") : "(none yet)"}`,
+    ...state.seats.map((s) => {
+      if (holdemOut(state, s) && !state.hole[s]) return `${s}: out`;
+      const role = holdemRole(dealt, state.button, s);
+      const cards = !you || you === s ? state.hole[s].join(" ") : "?? ??";
+      const folded = state.seats.length > 2 && !state.live.includes(s) ? "  folded" : "";
+      return `${s}${role && ` (${role})`}: [${cards}]  stack ${state.stacks[s]}  bet ${state.streetBet[s]}${folded}${state.currentPlayer === s && !state.finished ? "  <-- to act" : ""}`;
+    }),
   ];
   if (state.lastHand) {
     const lh = state.lastHand;
     const who = lh.winner ? `${lh.winner} won ${lh.pot}` : `split pot (${lh.pot})`;
-    lines.push(`Last hand #${lh.hand}: ${who} (${lh.reason})`);
+    lines.push(`Last hand #${lh.hand}: ${lh.reason.startsWith("side pots") ? `pot ${lh.pot}` : who} (${lh.reason})`);
   }
   return lines.join("\n");
 }
 
 export function holdemExtraView(state: HoldemState, seat?: string): Record<string, unknown> {
-  const isSeat = seat === "p1" || seat === "p2";
+  const you = viewer(state, seat);
   const b = bettingBounds(state);
   return {
     hand: state.handNumber,
@@ -646,8 +642,9 @@ export function holdemExtraView(state: HoldemState, seat?: string): Record<strin
     pot: state.pot,
     stacks: state.stacks,
     streetBet: state.streetBet,
+    ...(state.seats.length > 2 ? { inHand: state.live } : {}),
     community: state.board,
-    ...(isSeat ? { yourCards: state.hole[seat] } : { holeCards: state.hole }),
+    ...(you ? { yourCards: state.hole[you] ?? null } : { holeCards: state.hole }),
     betting: {
       toCall: b.toCall,
       minBet: b.minBet,
@@ -676,17 +673,19 @@ export const holdemProtocol: ProtocolDefinition<HoldemState, HoldemMove> = {
   checkCompletion(state, turns) {
     if (!state.finished) return { complete: false };
     const statistics = { totalTurns: turns.length, durationMs: 0, players: {} };
-    const { p1, p2 } = state.stacks;
-    if (p1 === p2) {
-      return { complete: true, result: { outcome: "draw", reason: `equal chip count, ${p1} each`, scores: { p1: 0.5, p2: 0.5 }, statistics } };
+    const ranked = [...state.seats].sort((a, b) => state.stacks[b] - state.stacks[a]);
+    const top = state.stacks[ranked[0]];
+    const tied = ranked.filter((s) => state.stacks[s] === top);
+    if (tied.length > 1) {
+      const reason = tied.length === state.seats.length ? `equal chip count, ${top} each` : `a tie for the chip lead, ${tied.join(" and ")} on ${top}`;
+      return { complete: true, result: { outcome: "draw", reason, scores: perSeat(state.seats, (s) => (tied.includes(s) ? 1 / tied.length : 0)), statistics } };
     }
-    const [winner, loser] = p1 > p2 ? (["p1", "p2"] as const) : (["p2", "p1"] as const);
     const result: MatchResult = {
       outcome: "win",
-      winnerId: winner,
-      loserId: loser,
-      reason: `chip count, ${Math.max(p1, p2)} to ${Math.min(p1, p2)}`,
-      scores: { [winner]: 1, [loser]: 0 },
+      winnerId: ranked[0],
+      ...(ranked.length === 2 ? { loserId: ranked[1] } : {}),
+      reason: `chip count, ${ranked.map((s) => state.stacks[s]).join(" to ")}`,
+      scores: perSeat(ranked, (s) => (s === ranked[0] ? 1 : 0)),
       statistics,
     };
     return { complete: true, result };
@@ -706,7 +705,8 @@ export interface HoldemBotView {
   community: string[];
   pot: number;
   myStack: number;
-  oppStack: number;
+  /** Opponents still in the hand. */
+  opponents: number;
   bounds: BettingBounds;
   legalMoves: string[];
 }
@@ -719,7 +719,7 @@ export function buildHoldemBotView(state: HoldemState, seat: HoldemSeat): Holdem
     community: [...state.board],
     pot: state.pot,
     myStack: state.stacks[seat],
-    oppStack: state.stacks[otherSeat(seat)],
+    opponents: state.live.filter((s) => s !== seat).length,
     bounds: bettingBounds(state),
     legalMoves: holdemLegalMoves(state),
   };
@@ -740,12 +740,12 @@ function preflopStrength([c1, c2]: [string, string]): number {
   return Math.max(0.15, Math.min(0.85, score));
 }
 
-/** Seeded Monte Carlo win+tie equity estimate against a random unseen opponent hand and random runout. */
-function estimateEquity(yourCards: [string, string], community: string[], rollouts: number, rng: Rng): number {
+/** Seeded Monte Carlo win+tie equity estimate against random unseen opponent hands and a random runout. */
+function estimateEquity(yourCards: [string, string], community: string[], opponents: number, rollouts: number, rng: Rng): number {
   const known = new Set([...yourCards, ...community]);
   const pool = DECK.filter((c) => !known.has(c));
   const needBoard = 5 - community.length;
-  const drawCount = 2 + needBoard;
+  const drawCount = 2 * opponents + needBoard;
   let equity = 0;
 
   for (let r = 0; r < rollouts; r++) {
@@ -754,9 +754,10 @@ function estimateEquity(yourCards: [string, string], community: string[], rollou
       const j = k + Math.floor(rng() * (pool.length - k));
       [pool[k], pool[j]] = [pool[j], pool[k]];
     }
-    const board = [...community, ...pool.slice(2, drawCount)];
+    const board = [...community, ...pool.slice(2 * opponents, drawCount)];
     const myScore = evaluateHand([...yourCards, ...board]).score;
-    const oppScore = evaluateHand([pool[0], pool[1], ...board]).score;
+    let oppScore = 0;
+    for (let o = 0; o < opponents; o++) oppScore = Math.max(oppScore, evaluateHand([pool[2 * o], pool[2 * o + 1], ...board]).score);
     if (myScore > oppScore) equity += 1;
     else if (myScore === oppScore) equity += 0.5;
   }
@@ -795,6 +796,8 @@ export const holdemTag = (rng: Rng): HoldemBot => wrapBot((view) => {
     strength = Math.min(0.98, 0.22 + ev.category * 0.14 + (topRank / 14) * 0.1);
   }
 
+  strength -= 0.04 * (view.opponents - 1); // every extra hand in play makes this one less likely to be best
+
   const potOdds = b.toCall > 0 ? b.toCall / (b.pot + b.toCall) : 0;
   if (b.toCall === 0) {
     if (strength >= 0.62) {
@@ -816,7 +819,7 @@ export const holdemTag = (rng: Rng): HoldemBot => wrapBot((view) => {
 /** Equity Monte Carlo bot: samples unseen hands/runouts to compute true win equity and sizes bets against pot odds. */
 export const holdemEquityMc = (rollouts = 80) => (rng: Rng): HoldemBot => wrapBot((view) => {
   const b = view.bounds;
-  const equity = estimateEquity(view.yourCards, view.community, rollouts, rng);
+  const equity = estimateEquity(view.yourCards, view.community, view.opponents, rollouts, rng);
   const potOdds = b.toCall > 0 ? b.toCall / (b.pot + b.toCall) : 0;
 
   if (b.toCall === 0) {
@@ -849,11 +852,11 @@ export const HOLDEM_HOUSE_BOTS = {
 /** A house-bot match for the demo, played the same way every time for a given seed. */
 export function playHoldemDemo(id: string, seed: number, p1: keyof typeof HOLDEM_HOUSE_BOTS, p2: keyof typeof HOLDEM_HOUSE_BOTS) {
   const rng = seededRng(seed);
-  const bots = { p1: HOLDEM_HOUSE_BOTS[p1].create(rng), p2: HOLDEM_HOUSE_BOTS[p2].create(rng) };
+  const bots: PerSeat<HoldemBot> = { p1: HOLDEM_HOUSE_BOTS[p1].create(rng), p2: HOLDEM_HOUSE_BOTS[p2].create(rng) };
   let state = createHoldemState(`seed=${seed};hands=${DEFAULT_HANDS}`);
   const startPosition = holdemPosition(state);
   while (!state.finished && state.moveHistory.length < 400) {
-    state = applyHoldemMove(state, bots[state.currentPlayer](state).notation);
+    state = applyHoldemMove(state, bots[state.currentPlayer]!(state).notation);
   }
   const { result: r } = holdemProtocol.checkCompletion(state, []);
   return {

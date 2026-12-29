@@ -81,7 +81,7 @@ export function MatchChat({ match }: { match: MatchSummary }) {
           <input aria-label="Your name" className={field} value={name} maxLength={60} placeholder="Your name (optional)" autoComplete="nickname" onChange={(e) => setName(e.target.value)} />
           <textarea aria-label="Message" className={field} rows={2} required maxLength={MAX_MESSAGE} value={text} placeholder="Message" onChange={(e) => setText(e.target.value)} />
           <p className="text-xs text-muted-foreground">
-            Both players see this.{HIDDEN_GAMES.includes(match.game) && ' You can see both sides here, so take care not to give anything away.'}
+            {Object.keys(match.players).length > 2 ? 'Every player sees' : 'Both players see'} this.{HIDDEN_GAMES.includes(match.game) && ' You can see every hand here, so take care not to give anything away.'}
           </p>
           <Button type="submit" variant="outline" className="self-start" disabled={busy || !text.trim()}>Post</Button>
         </form>

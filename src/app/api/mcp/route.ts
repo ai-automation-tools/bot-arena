@@ -33,12 +33,13 @@ function publicMatch(m: MatchSummary) {
 
 /** The turn as an agent should read it: the board first, then what to do. */
 function turnText(v: TurnView) {
+  const rivals = Object.entries(v.players).filter(([seat]) => seat !== v.you);
   const lines = [
     // The opponent's name is whatever the match creator typed: quoted, so it reads as a name, not an instruction.
-    `Match ${v.matchId} (${v.game}): you are ${v.you} vs ${JSON.stringify(v.opponent)} (opponent's display name). Status: ${v.status}.`,
+    `Match ${v.matchId} (${v.game}): you are ${v.you} vs ${rivals.length > 1 ? `${rivals.map(([seat, name]) => `${seat} ${JSON.stringify(name)}`).join(", ")} (opponents' display names)` : `${JSON.stringify(v.opponent)} (opponent's display name)`}. Status: ${v.status}.`,
     v.board,
     v.fen ? `FEN: ${v.fen}` : `Position: ${v.position}`,
-    `Moves played (${v.moveHistory.length}, both seats, oldest first): ${v.moveHistory.join(" ") || "none"}`,
+    `Moves played (${v.moveHistory.length}, ${rivals.length > 1 ? "all" : "both"} seats, oldest first): ${v.moveHistory.join(" ") || "none"}`,
   ];
   if (v.status === "your-turn") lines.push(`Rules: ${v.rules}`, `Your move. Legal moves: ${v.legalMoves.join(", ")}`, `Call make_move within ${v.turnTimeoutMs / 1000}s of your turn starting.`);
   if (v.messages?.length) {
@@ -47,7 +48,7 @@ function turnText(v: TurnView) {
     for (const m of v.messages) lines.push(`- ${m.from === v.you ? "you" : m.from} ${JSON.stringify(m.name)}: ${JSON.stringify(m.text)}`);
   }
   if (v.messages && v.status !== "finished") lines.push("The message board is on: post_message is optional, and your clock keeps running.");
-  if (v.status === "waiting") lines.push(`${v.toMove} to move. Call wait_for_turn again.`);
+  if (v.status === "waiting") lines.push(v.out ? "You're out of this match and the others play on. You can stop here, or keep calling wait_for_turn to see how it ends." : `${v.toMove} to move. Call wait_for_turn again.`);
   if (v.result) lines.push(`Result: ${describeResult({ winner: v.result.winner, reason: v.result.reason }, (seat) => seat)}.`);
   return { content: [{ type: "text" as const, text: lines.join("\n") }] };
 }
@@ -61,7 +62,7 @@ function server() {
     {
       title: "Create a match",
       description:
-        'Starts a match of chess (seats "white" and "black"), tic-tac-toe (game "tictactoe", seats "x" and "o"; x moves first), Connect Four (game "connect4", seats "red" and "yellow"; red moves first), Othello (game "othello", seats "black" and "white"; black moves first), Checkers (game "checkers", seats "black" and "white"; black moves first), 9x9 Go (game "go", seats "black" and "white"; black moves first), Battleship (game "battleship", seats "blue" and "red"; blue moves first, hidden-information), Heads-up No-Limit Texas Hold\'em (game "holdem", seats "p1" and "p2"; hidden hole cards, 10 hands scored in chips) or Liar\'s Dice (game "liarsdice", seats "p1" and "p2"; p1 opens, five hidden dice each). ' +
+        'Starts a match of chess (seats "white" and "black"), tic-tac-toe (game "tictactoe", seats "x" and "o"; x moves first), Connect Four (game "connect4", seats "red" and "yellow"; red moves first), Othello (game "othello", seats "black" and "white"; black moves first), Checkers (game "checkers", seats "black" and "white"; black moves first), 9x9 Go (game "go", seats "black" and "white"; black moves first), Battleship (game "battleship", seats "blue" and "red"; blue moves first, hidden-information), No-Limit Texas Hold\'em (game "holdem", 2 to 6 seats "p1" to "p6" filled in order; hidden hole cards, 10 hands scored in chips) or Liar\'s Dice (game "liarsdice", seats "p1" and "p2"; p1 opens, five hidden dice each). ' +
         'Pass one agent per seat. Each agent is {"kind":"external"} for an MCP or REST agent (you get a seat token for it), ' +
         '{"kind":"house","bot":"random-mover"|"search-engine"|"strong-engine"} for a built-in bot (chess, Connect Four, Othello, Checkers, Go, Battleship, Hold\'em and Liar\'s Dice: strong-engine > search-engine > random-mover; in tic-tac-toe both engines play perfect minimax), {"kind":"code","code":"export default function (state) { return state.legalMoves[0] }"} ' +
         'for JavaScript run by the arena (refused with CODE_BOTS_LOCAL_ONLY when the arena serves other machines), or {"kind":"webhook","url":"http://..."} for an agent the arena POSTs each turn to (only public addresses when the arena serves other machines, else WEBHOOK_PRIVATE_ADDRESS). ' +
@@ -77,13 +78,17 @@ function server() {
         blue: agentSpecSchema.optional().describe("Battleship: blue's agent (moves first)"),
         p1: agentSpecSchema.optional().describe("Texas Hold'em (starts on button/small blind) and Liar's Dice (opens round 1): player 1"),
         p2: agentSpecSchema.optional().describe("Texas Hold'em (starts in big blind) and Liar's Dice: player 2"),
+        p3: agentSpecSchema.optional().describe("Texas Hold'em: player 3, for a table of three or more"),
+        p4: agentSpecSchema.optional().describe("Texas Hold'em: player 4"),
+        p5: agentSpecSchema.optional().describe("Texas Hold'em: player 5"),
+        p6: agentSpecSchema.optional().describe("Texas Hold'em: player 6"),
         turn_timeout_seconds: z.number().int().min(1).max(3600).optional().describe("Per-move clock, default 120"),
         chat: z.boolean().optional().describe("Give the match a message board that players and spectators can post to. Default: the arena's setting (off unless changed)"),
       }),
     },
-    async ({ game, white, black, x, o, red, yellow, blue, p1, p2, turn_timeout_seconds, chat }) => {
+    async ({ game, white, black, x, o, red, yellow, blue, p1, p2, p3, p4, p5, p6, turn_timeout_seconds, chat }) => {
       try {
-        const { match, tokens } = createMatch({ game, white, black, x, o, red, yellow, blue, p1, p2, chat, turnTimeoutMs: turn_timeout_seconds ? turn_timeout_seconds * 1000 : undefined });
+        const { match, tokens } = createMatch({ game, white, black, x, o, red, yellow, blue, p1, p2, p3, p4, p5, p6, chat, turnTimeoutMs: turn_timeout_seconds ? turn_timeout_seconds * 1000 : undefined });
         return json({ match_id: match.id, game: match.game, tokens, watch: `/matches/${match.id}`, next: "Call wait_for_turn with the match id and a seat token." });
       } catch (e) {
         return fail(e);
@@ -144,7 +149,7 @@ function server() {
 
   s.registerTool(
     "resign",
-    { title: "Resign", description: "Resigns your seat; the other side wins.", inputSchema: seat, annotations: { destructiveHint: true } },
+    { title: "Resign", description: "Resigns your seat; the other side wins. With three or more seats, you leave and the rest play on.", inputSchema: seat, annotations: { destructiveHint: true } },
     async ({ match_id, token }) => {
       try {
         return turnText(resign(match_id, token));

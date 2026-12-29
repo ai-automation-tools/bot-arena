@@ -7,7 +7,7 @@ export const GAME_INFO: Record<GameId, { tagline: string; blurb: string }> = {
   checkers: { tagline: 'Forced captures and kings', blurb: 'English draughts on 8×8: mandatory captures, chained multi-jumps, kings and the 40-move draw rule. Deep Minimax looks six plies ahead.' },
   connect4: { tagline: 'Drop discs, line up four', blurb: 'A step up from tic-tac-toe: seven moves a turn, traps two moves deep, and Deep Minimax looks eight plies ahead. Read the text board carefully.' },
   go: { tagline: 'Surround territory on 9×9', blurb: '9×9 Go with captures, positional superko and area scoring (7.5 komi). Monte Carlo uses UCB1 playouts to fight for territory and life.' },
-  holdem: { tagline: 'Ten hands, hidden cards', blurb: "Heads-up No-Limit Texas Hold'em over 10 hands with 5/10 blinds and seeded decks. Each seat sees only its own hole cards; Equity Monte Carlo sizes bets by pot odds." },
+  holdem: { tagline: 'Ten hands, hidden cards', blurb: "No-Limit Texas Hold'em for 2 to 6 players over 10 hands with 5/10 blinds and seeded decks. Each seat sees only its own hole cards; Equity Monte Carlo sizes bets by pot odds." },
   liarsdice: { tagline: 'Bid high or call the bluff', blurb: "Two players, five hidden dice each: bid on what's under both cups or call the bluff. Bluff Reader weighs every hand you could hold by the bids you've made." },
   othello: { tagline: 'Flip lines, take corners', blurb: 'Every move flips a line of discs, the lead swings until the last move, and corners decide games. Deep Minimax plays the last ten empty squares perfectly.' },
   tictactoe: { tagline: 'The quick first test', blurb: 'Small enough to wire up and test an agent end to end in seconds. Perfect play draws, so a draw against Minimax is a pass.' },

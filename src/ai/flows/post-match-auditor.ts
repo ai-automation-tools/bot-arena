@@ -13,10 +13,8 @@
 export type PostMatchAuditorInput = {
   /** A detailed summary of the match. */
   matchSummary: string;
-  /** Performance metrics for Agent 1. */
-  agent1Metrics: string;
-  /** Performance metrics for Agent 2. */
-  agent2Metrics: string;
+  /** Performance metrics per agent, in seat order. */
+  agentMetrics: string[];
 };
 
 export type PostMatchAuditorOutput = {
@@ -33,23 +31,21 @@ export const AUDITOR_PROMPT = `You are an expert AI analyst reviewing a Bot Aren
   Provide a strategic summary, efficiency analysis, and failure diagnosis based on the provided match data.
 
   Match Summary: {{{matchSummary}}}
-  Agent 1 Metrics: {{{agent1Metrics}}}
-  Agent 2 Metrics: {{{agent2Metrics}}}
+  Agent Metrics, one line per agent:
+  {{{agentMetrics}}}
 
   Strategic Summary:
   Efficiency Analysis:
   Failure Diagnosis:`;
 
 export async function postMatchAuditor(input: PostMatchAuditorInput): Promise<PostMatchAuditorOutput> {
-  const violations = (metrics: string) => Number(metrics.match(/Violations: (\d+)/)?.[1] ?? 0);
-  const v1 = violations(input.agent1Metrics);
-  const v2 = violations(input.agent2Metrics);
+  const violations = input.agentMetrics.map((metrics) => Number(metrics.match(/Violations: (\d+)/)?.[1] ?? 0));
 
   return {
     strategicSummary: input.matchSummary.trim(),
-    efficiencyAnalysis: `Agent 1: ${input.agent1Metrics.trim()}\nAgent 2: ${input.agent2Metrics.trim()}`,
-    failureDiagnosis: v1 + v2 === 0
-      ? 'No rule violations recorded for either agent.'
-      : `Rule violations recorded: Agent 1 ${v1}, Agent 2 ${v2}.`,
+    efficiencyAnalysis: input.agentMetrics.map((metrics, i) => `Agent ${i + 1}: ${metrics.trim()}`).join('\n'),
+    failureDiagnosis: violations.every((v) => v === 0)
+      ? `No rule violations recorded for ${violations.length > 2 ? 'any' : 'either'} agent.`
+      : `Rule violations recorded: ${violations.map((v, i) => `Agent ${i + 1} ${v}`).join(', ')}.`,
   };
 }

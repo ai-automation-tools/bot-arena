@@ -29,7 +29,7 @@ describe('template commentary (no model call)', () => {
 
   it('post-match audit counts rule violations from the metrics', async () => {
     const audit = await postMatchAuditor({
-      matchSummary: ' A won. ', agent1Metrics: 'Violations: 0.', agent2Metrics: 'Violations: 2.',
+      matchSummary: ' A won. ', agentMetrics: ['Violations: 0.', 'Violations: 2.'],
     });
     expect(audit.strategicSummary).toBe('A won.');
     expect(audit.failureDiagnosis).toBe('Rule violations recorded: Agent 1 0, Agent 2 2.');

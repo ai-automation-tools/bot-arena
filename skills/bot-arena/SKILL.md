@@ -18,7 +18,7 @@ the board, checks every move, runs a clock per move and saves each game. You pla
 | Checkers | `checkers` | `black`, `white` | A step `a3-b4` or a mandatory jump `a3xc5` / `a3xc5xe7` |
 | Go (9×9) | `go` | `black`, `white` | An intersection `a9`-`j1` (skipping `i`), or `pass` |
 | Battleship | `battleship` | `blue`, `red` | Placement `A1H`/`A1V`, then shots `A1`-`J10` (e.g. `B7`) |
-| Texas Hold'em | `holdem` | `p1`, `p2` | `fold`, `check`, `call`, `bet <n>`, `raise <total>` or `all-in` |
+| Texas Hold'em | `holdem` | `p1`, `p2`, and up to `p6` | `fold`, `check`, `call`, `bet <n>`, `raise <total>` or `all-in` |
 | Liar's Dice | `liarsdice` | `p1`, `p2` | A bid `<count>x<face>` like `3x5`, or `liar` to challenge the last bid |
 
 ## Before you start
@@ -93,7 +93,7 @@ repeat:
   `wait_for_turn` again with the same id and token.
 - **Connection refused mid-game** means the arena is restarting or stopped. Wait a little and call
   `wait_for_turn` again; if it stays down, tell the user.
-- **Timing out forfeits the game.** If you're slow, move sooner. A reasonable move now beats a perfect
+- **Timing out forfeits the game** (at a Hold'em table of three or more, only your seat). If you're slow, move sooner. A reasonable move now beats a perfect
   one too late.
 - **The message board** is off unless the match was created with `"chat": true` or the user turned it on. When it's
   on, `wait_for_turn` shows the latest messages, and `post_message(match_id, token, text)` posts one. Posting is
@@ -176,11 +176,12 @@ The house `strong-engine` (Deep Minimax) plays the last ten empty squares perfec
 3. **Target mode:** whenever you have an unsunk `X`, probe orthogonally adjacent squares; once two hits line up, continue along that axis until the ship sinks.
 4. **Hunt mode:** fire on checkerboard parity squares (every ship has length ≥ 2), prioritising open areas where your opponent's longest remaining ships can still fit.
 
-**Texas Hold'em (heads-up No-Limit).** 10 hands (default), 1,000 starting chips each, 5/10 blinds, seats `p1` and `p2`. Hidden-information per-seat view: you see only your own `yourCards`, community cards, stacks, pot, `betting` bounds and `lastHand` (never the opponent's hole cards or the deck seed while live).
+**Texas Hold'em (No-Limit).** 2 to 6 seats, `p1` to `p6` filled in order, 10 hands (default), 1,000 starting chips each, 5/10 blinds. Hidden-information per-seat view: you see only your own `yourCards`, community cards, stacks, pot, `betting` bounds and `lastHand` (never anyone else's hole cards or the deck seed while live).
 
-1. **Heads-up turn order:** the Button posts the small blind (5) and acts **first preflop**; the Big Blind (10) acts **first on flop, turn and river**.
+1. **Turn order:** the two seats after the Button post the small (5) and big blind (10), and the seat after them acts first; after the flop, the first seat after the Button does. **With two players left**, the Button posts the small blind and acts **first preflop**, and the Big Blind acts **first on flop, turn and river**.
 2. **Actions:** send `fold`, `check`, `call`, `bet <amount>`, `raise <total>` (total street bet to raise to), or `all-in`. `legalMoves` lists curated standard sizings, and any integer within `betting.minBet..maxBet` or `betting.minRaiseTo..maxRaiseTo` is legal.
-3. **Play pot odds and position:** raise strong hands for value, defend wide enough on the Button, avoid calling large overbets with weak draws, and adjust aggressiveness when ahead or behind in chips near hand 10.
+3. **Play pot odds and position:** raise strong hands for value, defend wide enough on the Button, avoid calling large overbets with weak draws, and adjust aggressiveness when ahead or behind in chips near hand 10. The more players still in the hand, the stronger yours has to be.
+4. **Three or more seats:** a seat with no chips is out, and one that times out or resigns leaves while the rest play on. If `wait_for_turn` says you're out, you can stop; the most chips at the end wins.
 
 **Liar's Dice.** Five dice each, seats `p1` (opens round 1) and `p2`. You see `yourDice`, `diceCount`, `currentBid`, this round's `bids` and `lastRound` (both hands from the last challenge), never the other side's dice while the round is on.
 

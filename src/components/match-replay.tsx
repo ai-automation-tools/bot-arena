@@ -26,6 +26,10 @@ const SPEED_KEYS: Record<string, PlaybackSpeed> = { '1': 0.5, '2': 1, '3': 2, '4
 export function MatchReplay({ match, aside }: { match: ReplayMatch; aside?: React.ReactNode }) {
   const positions = useMemo(() => replayPositions(match), [match]);
   const [first, second] = Object.keys(match.players);
+  // Three or more seats don't take turns in pairs, so moves are listed one a line with who made them.
+  const ring = Object.keys(match.players).length > 2;
+  const perRow = ring ? 1 : 2;
+  const label = (i: number) => (ring && !/ out$/.test(match.moves[i].san) ? `${JSON.parse(positions[i]).toMove} ${match.moves[i].san}` : match.moves[i].san);
   const total = match.moves.length;
   const [ply, setPly] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
@@ -84,15 +88,15 @@ export function MatchReplay({ match, aside }: { match: ReplayMatch; aside?: Reac
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 w-full min-w-0">
       <Card className="lg:col-span-2 min-w-0 p-4 flex flex-col gap-4">
         <div className="flex justify-between gap-2 font-mono text-sm">
-          <span><span className="text-muted-foreground">{second.toUpperCase()}</span> {match.players[second].name}</span>
+          <span>{ring ? Object.entries(match.players).map(([s, p]) => <span key={s} className="mr-3 inline-block"><span className="text-muted-foreground">{s.toUpperCase()}</span> {p.name}</span>) : <><span className="text-muted-foreground">{second.toUpperCase()}</span> {match.players[second].name}</>}</span>
           <span aria-live="polite" className="text-accent">
-            {atEnd ? resultText.toUpperCase() : lastMove ? `${Math.ceil(ply / 2)}. ${ply % 2 ? '' : '… '}${lastMove.san}` : 'START'}
+            {atEnd ? resultText.toUpperCase() : lastMove ? (ring ? `${ply}. ${label(ply - 1)}` : `${Math.ceil(ply / 2)}. ${ply % 2 ? '' : '… '}${lastMove.san}`) : 'START'}
           </span>
         </div>
         <div className="w-full max-w-[600px] mx-auto" data-testid="replay-board" data-position={positions[ply]} inert>
           <ReplayBoard match={match} positions={positions} ply={ply} />
         </div>
-        <div className="font-mono text-sm"><span className="text-muted-foreground">{first.toUpperCase()}</span> {match.players[first].name}</div>
+        {!ring && <div className="font-mono text-sm"><span className="text-muted-foreground">{first.toUpperCase()}</span> {match.players[first].name}</div>}
         <div className="flex items-center gap-3">
           <span className="font-mono text-xs w-20 shrink-0">PLY {ply}/{total}</span>
           <input
@@ -120,11 +124,11 @@ export function MatchReplay({ match, aside }: { match: ReplayMatch; aside?: Reac
         />
         <Card className="p-4">
           <h2 className="font-mono text-sm text-accent mb-2">MOVES</h2>
-          <ol className="grid grid-cols-[auto_1fr_1fr] gap-x-3 gap-y-1 font-mono text-xs max-h-72 overflow-y-auto">
-            {Array.from({ length: Math.ceil(total / 2) }, (_, row) => (
+          <ol className={`grid ${ring ? 'grid-cols-[auto_1fr]' : 'grid-cols-[auto_1fr_1fr]'} gap-x-3 gap-y-1 font-mono text-xs max-h-72 overflow-y-auto`}>
+            {Array.from({ length: Math.ceil(total / perRow) }, (_, row) => (
               <li key={row} className="contents">
                 <span className="text-muted-foreground">{row + 1}.</span>
-                {[row * 2, row * 2 + 1].map((i) =>
+                {(ring ? [row] : [row * 2, row * 2 + 1]).map((i) =>
                   i < total ? (
                     <button
                       key={i}
@@ -133,7 +137,7 @@ export function MatchReplay({ match, aside }: { match: ReplayMatch; aside?: Reac
                       aria-current={ply === i + 1 ? 'step' : undefined}
                       className={`text-left rounded px-1 min-h-6 ${ply === i + 1 ? 'bg-accent text-black' : 'hover:text-accent'}`}
                     >
-                      {match.moves[i].san}
+                      {label(i)}
                     </button>
                   ) : (
                     <span key={i} />

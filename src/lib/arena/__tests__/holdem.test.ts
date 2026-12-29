@@ -207,7 +207,7 @@ describe("per-seat hidden-information view & zero-cheat bots", () => {
     const alt: HoldemState = {
       ...base,
       seed: 999999,
-      hole: { p1: base.hole.p1, p2: ["2c", "7d"] },
+      hole: { p1: base.hole.p1, p2: ["2c", "7d"] } as HoldemState["hole"],
       deckBoard: ["Ac", "Kc", "Qc", "Jc", "Tc"],
     };
     for (const bot of Object.values(HOLDEM_HOUSE_BOTS)) {

@@ -23,8 +23,8 @@ import {
   type BattleshipMove, type BattleshipState,
 } from "../protocols/battleship";
 import {
-  HOLDEM_HOUSE_BOTS, createHoldemState, holdemBoardText, holdemExtraView, holdemLegalMoves, holdemPosition,
-  holdemProtocol, parseHoldemMove, type HoldemMove, type HoldemState,
+  HOLDEM_HOUSE_BOTS, HOLDEM_SEATS, createHoldemState, holdemBoardText, holdemExtraView, holdemLegalMoves, holdemOut, holdemPosition,
+  holdemProtocol, leaveHoldem, parseHoldemMove, type HoldemMove, type HoldemSeat, type HoldemState,
 } from "../protocols/holdem";
 import {
   LIARSDICE_HOUSE_BOTS, createLiarsDiceState, liarsDiceBoardText, liarsDiceExtraView, liarsDiceLegalMoves, liarsDicePosition,
@@ -47,12 +47,15 @@ export interface GameDef<S = unknown, M = unknown> {
   id: string;
   name: string;
   /** Seat ids, first mover first. They're also the keys an agent spec is sent under. */
-  seats: readonly [string, string];
+  seats: readonly [string, string, ...string[]];
+  /** Seats a match needs, taken in order; the rest are optional. Default: all of them. */
+  minSeats?: number;
   protocol: ProtocolDefinition<S, M>;
   rules: string;
   /** Seats hold secrets while the match is live, so an agent only sees the state through its own seat's view. */
   hidden?: true;
-  create(start?: string): S;
+  /** `players` is how many seats are taken, for games where that varies. */
+  create(start?: string, players?: number): S;
   /**
    * The position as one string (chess: FEN; tic-tac-toe: 9 cells, Connect Four: 42, Othello & Checkers: 64,
    * Go: 81, Battleship: two 100-cell grids joined by "/"). Pass `seat` during an in-progress hidden-information
@@ -70,6 +73,13 @@ export interface GameDef<S = unknown, M = unknown> {
   extraView?(state: S, seat?: string): Record<string, unknown>;
   /** Move history as `seat` is allowed to see it while a hidden-information game is in progress. */
   visibleHistory?(state: S, seat?: string): string[];
+  /**
+   * Matches of three or more seats: takes out a seat that resigned or forfeited, and the rest play on. Adds
+   * `leftMove(seat)` to the state's move history, and `protocol.applyMove` accepts that so a saved match replays.
+   */
+  leave?(state: S, seat: string): S;
+  /** Whether a seat is out of the match while others play on. */
+  isOut?(state: S, seat: string): boolean;
 }
 
 /** Chess moves in any accepted notation, checked against the position. */
@@ -233,11 +243,12 @@ const battleship: GameDef<BattleshipState, BattleshipMove> = {
 const holdem: GameDef<HoldemState, HoldemMove> = {
   id: "holdem",
   name: "Texas Hold'em",
-  seats: ["p1", "p2"],
+  seats: HOLDEM_SEATS,
+  minSeats: 2,
   protocol: holdemProtocol,
   hidden: true,
-  rules: 'Heads-up No-Limit Texas Hold\'em: 10 hands (default), 1,000 starting chips each, 5/10 blinds. Button posts the small blind and acts first preflop; big blind acts first postflop. Send "fold", "check", "call", "bet <amount>" or "raise <total>" (any integer within betting bounds, not only the sizes listed; a raise total includes what you already bet this street; "all-in" works too). Each seat sees only its own hole cards until the match ends. Higher chip count after the final hand (or busting the opponent) wins.',
-  create: (start) => createHoldemState(start),
+  rules: 'No-Limit Texas Hold\'em for 2 to 6 seats: 10 hands (default), 1,000 starting chips each, 5/10 blinds. The two seats after the button post the blinds and the seat after them acts first; after the flop, the first seat after the button does. With two players left, the button posts the small blind and acts first preflop, and the big blind acts first postflop. Send "fold", "check", "call", "bet <amount>" or "raise <total>" (any integer within betting bounds, not only the sizes listed; a raise total includes what you already bet this street; "all-in" works too). Each seat sees only its own hole cards until the match ends. A seat with no chips is out, and one that times out or resigns leaves with its chips while the rest play on. The most chips after the final hand wins, or the last seat left.',
+  create: (start, players) => createHoldemState(start, players),
   position: (s, seat) => holdemPosition(s, seat),
   board: (s, seat) => holdemBoardText(s, seat),
   legalMoves: (s) => holdemLegalMoves(s),
@@ -249,6 +260,8 @@ const holdem: GameDef<HoldemState, HoldemMove> = {
     return (s, _seat, timeoutMs) => play(s, timeoutMs).notation;
   },
   extraView: (s, seat) => holdemExtraView(s, seat),
+  leave: (s, seat) => leaveHoldem(s, seat as HoldemSeat),
+  isOut: (s, seat) => holdemOut(s, seat),
 };
 
 const liarsdice: GameDef<LiarsDiceState, LiarsDiceMove> = {
@@ -275,6 +288,9 @@ const liarsdice: GameDef<LiarsDiceState, LiarsDiceMove> = {
 export const GAMES = { chess, tictactoe, connect4, othello, checkers, go, battleship, holdem, liarsdice } as const;
 export type GameId = keyof typeof GAMES;
 export const GAME_IDS = Object.keys(GAMES) as [GameId, ...GameId[]];
+
+/** How the move list records a seat that left (see `GameDef.leave`). */
+export const leftMove = (seat: string) => `${seat} out`;
 
 export function getGame(id: GameId = "chess"): GameDef {
   return GAMES[id] as unknown as GameDef;
