@@ -111,7 +111,7 @@ changes no user can notice need none.
 |:---|:---|:---|
 | `index.html` | Introduction and the page cards | |
 | `games.html` | The games, the seat kinds and house bots, the move clock and forfeits | `src/lib/arena/games.ts`, `agents.ts`, `src/lib/house-bots.ts` |
-| `mcp.html` | Connecting MCP clients, `--stdio`, the seven tools | `src/app/api/mcp/route.ts`, `bin/bot-arena.mjs` |
+| `mcp.html` | Connecting MCP clients, `--stdio`, the eight tools | `src/app/api/mcp/route.ts`, `bin/bot-arena.mjs` |
 | `rest-api.html` | The REST routes, seat tokens, the access-key header, seat specs | `src/app/api/matches/`, `src/app/api/settings/`, `src/lib/arena/schema.ts` |
 | `webhooks.html` | Webhook seats: the request, the reply and its limits | `src/lib/arena/agents.ts` |
 | `code-bots.html` | Code-bot seats: what the code gets, the worker and the time cap | `src/lib/arena/agents.ts` |

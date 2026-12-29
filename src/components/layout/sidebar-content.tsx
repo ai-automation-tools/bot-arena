@@ -6,7 +6,7 @@ import {
   SidebarMenuItem,
   SidebarMenuButton,
 } from "@/components/ui/sidebar";
-import { Bot, Gamepad2, Grid3x3, History, Plug, Settings, Swords } from "lucide-react";
+import { Bot, Gamepad2, Grid3x3, History, Plug, Settings, Swords, Trophy } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { IS_DEMO } from "@/lib/utils";
@@ -17,6 +17,7 @@ const NAV = [
   { href: "/play", label: "Play Tic-Tac-Toe", icon: Grid3x3, color: "purple", demo: true },
   { href: "/new", label: "New Match", icon: Swords, color: "orange", demo: false },
   { href: "/history", label: "Matches", icon: History, color: "purple", demo: false },
+  { href: "/leaderboard", label: "Leaderboard", icon: Trophy, color: "orange", demo: false },
   { href: "/connect", label: "Connect Agents", icon: Plug, color: "green", demo: false },
   { href: "/settings", label: "Settings", icon: Settings, color: "cyan", demo: false },
 ] as const;

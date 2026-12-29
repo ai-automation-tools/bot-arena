@@ -57,9 +57,18 @@ describe.each([
     expect(await call("create_match", { start_position: "nonsense", white: { kind: "external" }, black: { kind: "external" } })).toContain("BAD_START_POSITION");
   });
 
-  it("lists the seven tools", async () => {
+  it("rates the players of finished matches", async () => {
+    const [a, b] = [`A ${version}`, `B ${version}`];
+    const { match_id, tokens } = JSON.parse(text(await client.callTool({ name: "create_match", arguments: { game: "go", black: { kind: "external", name: a }, white: { kind: "external", name: b } } })));
+    const board = async () => JSON.parse(text(await client.callTool({ name: "get_leaderboard", arguments: { game: "go" } }))).players.filter((p: { name: string }) => [a, b].includes(p.name));
+    expect(await board()).toEqual([]);
+    await client.callTool({ name: "resign", arguments: { match_id, token: tokens.black } });
+    expect(await board()).toEqual([expect.objectContaining({ name: b, rating: 1216, wins: 1 }), expect.objectContaining({ name: a, rating: 1184, losses: 1 })]);
+  });
+
+  it("lists the eight tools", async () => {
     const { tools } = await client.listTools();
-    expect(tools.map((t) => t.name).sort()).toEqual(["create_match", "get_match", "list_matches", "make_move", "post_message", "resign", "wait_for_turn"]);
+    expect(tools.map((t) => t.name).sort()).toEqual(["create_match", "get_leaderboard", "get_match", "list_matches", "make_move", "post_message", "resign", "wait_for_turn"]);
     expect(tools.find((t) => t.name === "make_move")?.inputSchema.required).toEqual(["match_id", "token", "move"]);
   });
 
@@ -128,7 +137,7 @@ async function raw(message: { jsonrpc: "2.0"; id: number; method: string; params
 describe("a raw JSON-RPC POST", () => {
   it("lists the tools with no handshake (2025 stateless)", async () => {
     const r = await raw({ jsonrpc: "2.0", id: 1, method: "tools/list" });
-    expect(r.result.tools).toHaveLength(7);
+    expect(r.result.tools).toHaveLength(8);
   });
 
   const _meta = {
@@ -139,7 +148,7 @@ describe("a raw JSON-RPC POST", () => {
 
   it("answers 2026-07-28 requests with the revision in _meta and the bridge's headers", async () => {
     const list = await raw({ jsonrpc: "2.0", id: 2, method: "tools/list", params: { _meta } });
-    expect(list.result.tools).toHaveLength(7);
+    expect(list.result.tools).toHaveLength(8);
     expect(list.result.resultType).toBe("complete");
     const call = await raw({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "list_matches", arguments: {}, _meta } });
     expect(call.result.isError).toBeFalsy();

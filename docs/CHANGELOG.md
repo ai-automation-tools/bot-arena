@@ -12,6 +12,7 @@
 
 ## 2026-12-28
 
+- **Added** a leaderboard: an Elo rating per player name, overall and per game, at `/leaderboard` and from the new MCP tool `get_leaderboard`. It counts every match already saved. *(roadmap: Make it worth playing)*
 - **Fixed** replay videos: the file now carries its length and a seek index, so any player can skip around in it. *(roadmap: Make it worth playing)*
 - **Added** three more downloads on the match page, made in the browser like the video: an animated GIF, a PNG of the final board, and the replay as one web page that works offline. *(roadmap: Make it worth playing)*
 - **Fixed** chess videos: the board ran a move behind the caption, so the last move never showed.
