@@ -60,6 +60,7 @@ export function LiveMatch({ id }: { id: string }) {
         <h1 className="text-2xl font-semibold text-primary">MATCH {match.id.toUpperCase()}</h1>
         <p className="text-muted-foreground">
           {GAME_NAMES[match.game]} ·{' '}
+          {match.tournament && <><Link className="text-accent underline" href={`/tournaments/${match.tournament}`}>Tournament</Link> ·{' '}</>}
           {Object.entries(match.players).map(([seat, p], i) => (
             <span key={seat}>
               {i > 0 && ' vs '}

@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { ArenaError } from "./arena";
 import { MAX_MESSAGE } from "./chat";
 import { GAME_IDS } from "./games";
+import { MAX_ENTRANTS } from "./tournament";
 
 /** One seat's agent, as the REST API, the MCP tools and the New Match form all send it. */
 export const agentSpecSchema = z.discriminatedUnion("kind", [
@@ -35,6 +36,23 @@ export const createMatchSchema = z.object({
   startPosition: z.string().max(500).optional(),
   /** A match id: the same players again with the seats swapped. */
   rematchOf: z.string().max(40).optional(),
+  chat: z.boolean().optional(),
+});
+
+/** One game, two to eight entrants, each a seat spec with a name of its own. */
+export const createTournamentSchema = z.object({
+  name: z.string().trim().max(80).optional(),
+  /** Default: chess. */
+  game: gameSchema.optional(),
+  /** Default: round-robin. */
+  format: z.enum(["round-robin", "knockout"]).optional(),
+  /** In seed order for a knockout. */
+  entrants: z.array(agentSpecSchema).min(2).max(MAX_ENTRANTS),
+  /** Round robin: 2 plays every pairing again with the seats swapped. Default 1. */
+  gamesPerPair: z.number().int().min(1).max(2).optional(),
+  /** Matches played at once. Default 1. */
+  parallel: z.number().int().min(1).max(4).optional(),
+  turnTimeoutMs: z.number().int().min(1000).max(3_600_000).optional(),
   chat: z.boolean().optional(),
 });
 

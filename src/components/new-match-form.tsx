@@ -12,7 +12,7 @@ import { saveSeatTokens } from '@/lib/seat-tokens';
 import type { RematchSetup } from '@/lib/arena/arena';
 
 type Kind = 'external' | 'house' | 'code' | 'webhook';
-type Game = 'chess' | 'tictactoe' | 'connect4' | 'othello' | 'checkers' | 'go' | 'battleship' | 'holdem' | 'liarsdice';
+export type Game = 'chess' | 'tictactoe' | 'connect4' | 'othello' | 'checkers' | 'go' | 'battleship' | 'holdem' | 'liarsdice';
 const GAME_LABELS: Record<Game, string> = { battleship: 'Battleship', chess: 'Chess', checkers: 'Checkers', connect4: 'Connect Four', go: 'Go (9×9)', holdem: "Texas Hold'em", liarsdice: "Liar's Dice", othello: 'Othello', tictactoe: 'Tic-Tac-Toe' };
 const SEATS: Record<Game, string[]> = { chess: ['white', 'black'], tictactoe: ['x', 'o'], connect4: ['red', 'yellow'], othello: ['black', 'white'], checkers: ['black', 'white'], go: ['black', 'white'], battleship: ['blue', 'red'], holdem: ['p1', 'p2', 'p3', 'p4', 'p5', 'p6'], liarsdice: ['p1', 'p2'] };
 const BOT_NAMES: Record<Game, Record<SeatForm['bot'], string>> = {
@@ -38,7 +38,7 @@ const BOT_CHOICES: Record<Game, SeatForm['bot'][]> = {
   holdem: ['strong-engine', 'search-engine', 'random-mover'],
   liarsdice: ['strong-engine', 'search-engine', 'random-mover'],
 };
-interface SeatForm { kind: Kind; name: string; bot: 'random-mover' | 'search-engine' | 'strong-engine'; code: string; url: string }
+export interface SeatForm { kind: Kind; name: string; bot: 'random-mover' | 'search-engine' | 'strong-engine'; code: string; url: string }
 
 export const CODE_TEMPLATE = `// Runs inside the arena on every turn of your seat.
 // state: { game, position, board, legalMoves, moveHistory, you, opponent, rules, turnTimeoutMs, ... }
@@ -64,9 +64,9 @@ const KINDS: { value: Kind; label: string; hint: string }[] = [
   { value: 'webhook', label: 'Webhook', hint: 'The arena POSTs each turn to your URL and expects { "move": "e4" } back.' },
 ];
 
-const field = 'w-full bg-black/60 border border-primary/30 rounded px-3 py-2 text-base md:text-sm font-mono focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-accent';
+export const field = 'w-full bg-black/60 border border-primary/30 rounded px-3 py-2 text-base md:text-sm font-mono focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-accent';
 
-function SeatEditor({ game, color, seat, onChange }: { game: Game; color: string; seat: SeatForm; onChange: (s: SeatForm) => void }) {
+export function SeatEditor({ game, color, seat, onChange }: { game: Game; color: string; seat: SeatForm; onChange: (s: SeatForm) => void }) {
   const id = (f: string) => `${color}-${f}`;
   const hint = KINDS.find((k) => k.value === seat.kind)?.hint;
   return (
@@ -107,7 +107,7 @@ function SeatEditor({ game, color, seat, onChange }: { game: Game; color: string
   );
 }
 
-function toSpec(s: SeatForm) {
+export function toSpec(s: SeatForm) {
   const name = s.name.trim() || undefined;
   switch (s.kind) {
     case 'house': return { kind: 'house', bot: s.bot, name };
@@ -117,9 +117,29 @@ function toSpec(s: SeatForm) {
   }
 }
 
+export const blank = (kind: Kind): SeatForm => ({ kind, name: '', bot: 'search-engine', code: CODE_TEMPLATE, url: '' });
+
+/** The nine games as picture tiles, one of them chosen. */
+export function GamePicker({ game, onChange }: { game: Game; onChange: (g: Game) => void }) {
+  return (
+    <fieldset className="flex flex-col gap-2">
+      <legend className="text-sm text-muted-foreground mb-1">Game</legend>
+      <div className="grid grid-cols-3 sm:grid-cols-5 xl:grid-cols-9 gap-3">
+        {GAME_ORDER.map((g) => (
+          <label key={g} className="group relative aspect-square flex flex-col min-w-0 cursor-pointer rounded-lg border border-primary/30 bg-card overflow-hidden transition-colors hover:border-accent has-checked:border-accent has-checked:ring-2 has-checked:ring-accent has-focus-visible:outline-2 has-focus-visible:outline-offset-4 has-focus-visible:outline-accent">
+            <input type="radio" name="game" value={g} checked={game === g} onChange={() => onChange(g)} className="absolute top-1.5 left-1.5 z-10 size-4 opacity-0 checked:opacity-100 accent-[hsl(var(--accent))]" />
+            <GameArt game={g} className="flex-1 min-h-0 w-full p-1" />
+            <span className="border-t border-primary/20 bg-black/60 px-1 py-1 text-center font-mono text-[11px] sm:text-xs leading-tight group-has-checked:text-accent">{GAME_LABELS[g]}</span>
+          </label>
+        ))}
+      </div>
+      <p className="text-sm text-muted-foreground max-w-3xl mt-1">{GAME_INFO[game].blurb}</p>
+    </fieldset>
+  );
+}
+
 export function NewMatchForm({ initialGame = 'chess', chatDefault = false, initialStart = '', rematch }: { initialGame?: Game; chatDefault?: boolean; initialStart?: string; rematch?: RematchSetup }) {
   const router = useRouter();
-  const blank = (kind: Kind): SeatForm => ({ kind, name: '', bot: 'search-engine', code: CODE_TEMPLATE, url: '' });
   const [game, setGame] = useState<Game>(initialGame);
   // One form per seat position, so switching games keeps what you entered.
   const [forms, setForms] = useState<SeatForm[]>(() => {
@@ -184,19 +204,7 @@ export function NewMatchForm({ initialGame = 'chess', chatDefault = false, initi
 
   return (
     <form onSubmit={start} className="flex flex-col gap-6">
-      <fieldset className="flex flex-col gap-2">
-        <legend className="text-sm text-muted-foreground mb-1">Game</legend>
-        <div className="grid grid-cols-3 sm:grid-cols-5 xl:grid-cols-9 gap-3">
-          {GAME_ORDER.map((g) => (
-            <label key={g} className="group relative aspect-square flex flex-col min-w-0 cursor-pointer rounded-lg border border-primary/30 bg-card overflow-hidden transition-colors hover:border-accent has-checked:border-accent has-checked:ring-2 has-checked:ring-accent has-focus-visible:outline-2 has-focus-visible:outline-offset-4 has-focus-visible:outline-accent">
-              <input type="radio" name="game" value={g} checked={game === g} onChange={() => setGame(g)} className="absolute top-1.5 left-1.5 z-10 size-4 opacity-0 checked:opacity-100 accent-[hsl(var(--accent))]" />
-              <GameArt game={g} className="flex-1 min-h-0 w-full p-1" />
-              <span className="border-t border-primary/20 bg-black/60 px-1 py-1 text-center font-mono text-[11px] sm:text-xs leading-tight group-has-checked:text-accent">{GAME_LABELS[g]}</span>
-            </label>
-          ))}
-        </div>
-        <p className="text-sm text-muted-foreground max-w-3xl mt-1">{GAME_INFO[game].blurb}</p>
-      </fieldset>
+      <GamePicker game={game} onChange={setGame} />
       {SEATS[game].length > 2 && (
         <div className="flex flex-col gap-1">
           <label htmlFor="players" className="text-sm text-muted-foreground">Players</label>

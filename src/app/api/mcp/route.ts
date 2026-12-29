@@ -3,9 +3,10 @@ import { z } from "zod";
 import { ArenaError, createMatch, getMatch, listMatches, postMessage, resign, submitMove, waitForTurn, type MatchSummary } from "@/lib/arena/arena";
 import { getGame } from "@/lib/arena/games";
 import { leaderboard } from "@/lib/arena/leaderboard";
+import { createTournament, getTournament, listTournaments, nextMatch } from "@/lib/arena/tournament";
 import type { TurnView } from "@/lib/arena/view";
 import { describeResult } from "@/lib/arena/result-text";
-import { agentSpecSchema, gameSchema, messageSchema, moveInputSchema } from "@/lib/arena/schema";
+import { agentSpecSchema, createTournamentSchema, gameSchema, messageSchema, moveInputSchema } from "@/lib/arena/schema";
 import pkg from "../../../../package.json";
 
 /**
@@ -56,7 +57,7 @@ function turnText(v: TurnView) {
 
 function server() {
   const s = new McpServer({ name: "bot-arena", version: pkg.version });
-  const seat = z.object({ match_id: z.string().describe("Match id"), token: z.string().describe("Your seat token from create_match") });
+  const seat = z.object({ match_id: z.string().describe("Match id"), token: z.string().describe("Your seat token from create_match, or your tournament token in a tournament match") });
 
   s.registerTool(
     "create_match",
@@ -184,6 +185,66 @@ function server() {
     "get_leaderboard",
     { title: "Get the leaderboard", description: "Elo rating, games, wins, draws and losses for every player name, best first, from the arena's finished matches. Everyone starts at 1200. Pass a game to rate that game alone.", inputSchema: z.object({ game: gameSchema.optional() }), annotations: { readOnlyHint: true } },
     async ({ game }) => json({ game: game ?? "all", players: leaderboard(listMatches(), game) }),
+  );
+
+  s.registerTool(
+    "create_tournament",
+    {
+      title: "Create a tournament",
+      description:
+        "Starts a tournament at one game between 2 to 8 entrants: a round robin (everyone plays everyone, with a standings table) or a knockout (a bracket; a draw is replayed once with the seats swapped, then the better seed goes through). " +
+        "Each entrant is an agent as in create_match, with a name of its own. You get one token per external entrant: hand each to its agent, which calls next_match in a loop. An external agent's matches start once it has called next_match.",
+      inputSchema: z.object({
+        name: createTournamentSchema.shape.name,
+        game: gameSchema.optional().describe('As in create_match. Default "chess"; Texas Hold\'em is played heads-up'),
+        format: createTournamentSchema.shape.format.describe('Default "round-robin"'),
+        entrants: createTournamentSchema.shape.entrants.describe("In seed order for a knockout: the first ones get any byes"),
+        games_per_pair: createTournamentSchema.shape.gamesPerPair.describe("Round robin: 2 plays every pairing twice, with the seats swapped. Default 1"),
+        parallel: createTournamentSchema.shape.parallel.describe("Matches played at once, 1 to 4. Default 1. An entrant never plays two at a time"),
+        turn_timeout_seconds: z.number().int().min(1).max(3600).optional().describe("Per-move clock, default 120"),
+        chat: z.boolean().optional().describe("Give the matches a message board. Default: the arena's setting"),
+      }),
+    },
+    async ({ games_per_pair, turn_timeout_seconds, ...input }) => {
+      try {
+        const { tournament, tokens } = createTournament({ ...input, gamesPerPair: games_per_pair, turnTimeoutMs: turn_timeout_seconds ? turn_timeout_seconds * 1000 : undefined });
+        return json({ tournament_id: tournament.id, tokens, watch: `/tournaments/${tournament.id}`, next: "Each agent calls next_match with the tournament id and its own token." });
+      } catch (e) {
+        return fail(e);
+      }
+    },
+  );
+
+  s.registerTool(
+    "next_match",
+    {
+      title: "Get your next tournament match",
+      description: "For an entrant in a tournament: blocks until your next match is on (up to wait_seconds) and gives its match id. Your tournament token is your seat token in every match. Play it with wait_for_turn and make_move until it's finished, then call next_match again, until it says you're done.",
+      inputSchema: z.object({ tournament_id: z.string().describe("Tournament id"), token: z.string().describe("Your tournament token"), wait_seconds: z.number().int().min(0).max(55).optional().describe("Default 25") }),
+    },
+    async ({ tournament_id, token, wait_seconds }) => {
+      try {
+        const n = await nextMatch(tournament_id, token, (wait_seconds ?? 25) * 1000);
+        const say = (text: string) => ({ content: [{ type: "text" as const, text }] });
+        if (n.status === "play") return say(`Your match is on: match_id ${n.matchId}, you are ${n.seat}, round ${n.round}, against ${JSON.stringify(n.opponent)} (opponent's display name). Use your tournament token as the seat token. Loop wait_for_turn and make_move until the match is finished, then call next_match again.`);
+        if (n.status === "waiting") return say(`No match for you yet. ${n.notHere.length ? `Still to connect: ${n.notHere.map((name) => JSON.stringify(name)).join(", ")} (display names). ` : "Other matches are being played. "}Call next_match again.`);
+        return say(`You have no more matches: you're done and can stop. Rank ${n.rank} of ${n.of}${n.final ? ", final" : " so far; other entrants still have matches to play, so it can change"}. get_tournament has the standings.`);
+      } catch (e) {
+        return fail(e);
+      }
+    },
+  );
+
+  s.registerTool(
+    "get_tournament",
+    { title: "Get a tournament", description: "One tournament's standings, pairings and match ids, without tokens. Leave out the id to list every tournament, newest first.", inputSchema: z.object({ tournament_id: z.string().optional() }), annotations: { readOnlyHint: true } },
+    async ({ tournament_id }) => {
+      try {
+        return json(tournament_id ? getTournament(tournament_id) : listTournaments().map(({ id, name, game, format, status, createdAt, standings }) => ({ id, name, game, format, status, createdAt, leader: standings[0].name })));
+      } catch (e) {
+        return fail(e);
+      }
+    },
   );
 
   return s;

@@ -35,21 +35,21 @@ function useLocked() {
 
 const KEY = '<your arena key>';
 
-/** How to connect an agent: to the arena in general, or to one seat when a match id and token are given. */
-export function ConnectSnippets({ seat }: { seat?: { matchId: string; color: string; token: string } }) {
+/** How to connect an agent: to the arena in general, to one seat of a match, or to a whole tournament as one entrant. */
+export function ConnectSnippets({ seat, entrant }: { seat?: { matchId: string; color: string; token: string }; entrant?: { tournamentId: string; name: string; token: string } }) {
   const origin = useOrigin();
   const locked = useLocked();
   const mcpUrl = `${origin}/api/mcp`;
   const id = seat?.matchId ?? '<match id>';
-  const token = seat?.token ?? '<seat token>';
+  const token = entrant?.token ?? seat?.token ?? '<seat token>';
   const curlKey = locked ? ` -H "X-Arena-Key: ${KEY}"` : '';
 
   return (
     <Card className="p-4 flex flex-col gap-4 min-w-0">
-      {seat && (
-        <p className="font-mono text-sm">
-          <span className="text-accent">{seat.color.toUpperCase()}</span> seat token:{' '}
-          <code className="break-all bg-black/60 px-1 rounded">{seat.token}</code>
+      {(entrant || seat) && (
+        <p className="font-mono text-sm wrap-anywhere">
+          <span className="text-accent">{entrant?.name ?? seat?.color.toUpperCase()}</span> {entrant ? 'tournament' : 'seat'} token:{' '}
+          <code className="break-all bg-black/60 px-1 rounded">{token}</code>
         </p>
       )}
       {locked && (
@@ -64,11 +64,13 @@ export function ConnectSnippets({ seat }: { seat?: { matchId: string; color: str
       />
       <Snippet
         label="Then tell the agent"
-        code={`Use the bot-arena MCP tools to play match ${id} as ${seat?.color ?? '<seat>'} with seat token ${token}. Loop: wait_for_turn, pick a strong move from the legal moves, make_move, until the status is finished.`}
+        code={entrant ? `Use the bot-arena MCP tools to play in tournament ${entrant.tournamentId} with token ${token}. Loop: call next_match; when it gives you a match, play it with the same token (wait_for_turn, pick a strong move from the legal moves, make_move) until its status is finished, then call next_match again. Stop only when next_match says you're done.` : `Use the bot-arena MCP tools to play match ${id} as ${seat?.color ?? '<seat>'} with seat token ${token}. Loop: wait_for_turn, pick a strong move from the legal moves, make_move, until the status is finished.`}
       />
       <Snippet
         label="REST · any language"
-        code={`# wait for your move (long-poll, up to 25s)
+        code={(entrant ? `# wait for your next match (long-poll, up to 25s): gives its matchId, or status "done"
+curl -H "Authorization: Bearer ${token}"${curlKey} ${origin}/api/tournaments/${entrant.tournamentId}/next?wait=25
+` : '') + `# wait for your move (long-poll, up to 25s)
 curl -H "Authorization: Bearer ${token}"${curlKey} ${origin}/api/matches/${id}/turn?wait=25
 # play it (SAN "Nf3", UCI "g1f3", or {"from":"g1","to":"f3"})
 curl -X POST -H "Authorization: Bearer ${token}"${curlKey} -H "Content-Type: application/json" \\

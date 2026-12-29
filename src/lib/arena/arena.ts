@@ -94,6 +94,8 @@ export interface MatchSummary {
   messages?: ChatMessage[];
   /** Per seat. Absent on games saved before 2026-11-06. */
   stats?: Record<string, SeatStats>;
+  /** The tournament it was played in. */
+  tournament?: string;
 }
 
 // Route handlers can load this module more than once in dev; one registry per process.
@@ -121,6 +123,7 @@ interface LiveFile {
   moves: string[];
   chat?: boolean;
   messages?: ChatMessage[];
+  tournament?: string;
 }
 
 /** One agent per seat, keyed by seat id: `white`/`black` for chess, `x`/`o` for tic-tac-toe, `red`/`yellow` for Connect Four, `black`/`white` for Othello, Checkers and Go, `blue`/`red` for Battleship, `p1`/`p2` for Hold'em and Liar's Dice. */
@@ -195,8 +198,11 @@ function withRematch(input: CreateMatchInput): CreateMatchInput {
   return { ...rest, ...(seats as Record<string, AgentSpec>), ...sent };
 }
 
-/** Creates and starts a match. Returns its summary plus a token for each external seat. */
-export function createMatch(request: CreateMatchInput): { match: MatchSummary; tokens: Record<string, string> } {
+/**
+ * Creates and starts a match. Returns its summary plus a token for each external seat. A tournament passes its id
+ * and the tokens its agents already hold.
+ */
+export function createMatch(request: CreateMatchInput, tournament?: { id: string; tokens: Record<string, string | undefined> }): { match: MatchSummary; tokens: Record<string, string> } {
   resumeMatches();
   const input = withRematch(request);
   const game = getGame(input.game);
@@ -213,7 +219,7 @@ export function createMatch(request: CreateMatchInput): { match: MatchSummary; t
     const agent = sent[color];
     if (!agent) throw new ArenaError(400, "MISSING_SEAT", `${game.name} needs an agent for ${game.seats.slice(0, count).join(count > 2 ? ", " : " and ")}; ${color} is missing`);
     agents[color] = agent;
-    if (agent.kind === "external") tokens[color] = randomUUID();
+    if (agent.kind === "external") tokens[color] = tournament?.tokens[color] ?? randomUUID();
   }
   const live = launch({
     id: randomUUID().slice(0, 8),
@@ -225,8 +231,36 @@ export function createMatch(request: CreateMatchInput): { match: MatchSummary; t
     tokens,
     moves: [],
     chat: input.chat ?? getSettings().chat,
+    ...(tournament ? { tournament: tournament.id } : {}),
   });
   return { match: summarize(live), tokens };
+}
+
+/** A code bot or webhook as something that moves, or an ArenaError when this arena won't run it. */
+export function customSource(agent: Extract<AgentSpec, { kind: "code" | "webhook" }>, who: string): MoveSource {
+  if (agent.kind === "code") {
+    // A code bot is trusted code with full access (it can reach `process` through `fetch`), so it only
+    // runs on an arena this machine alone uses. ARENA_ALLOWED_HOSTS is the opt-in to serve other machines.
+    if (servesOtherMachines()) {
+      throw new ArenaError(403, "CODE_BOTS_LOCAL_ONLY", "Code bots run with full access to this machine, so an arena served to other machines (ARENA_ALLOWED_HOSTS is set) refuses them; use a webhook or an external agent instead");
+    }
+    try {
+      return compileCodeBot(agent.code);
+    } catch (e) {
+      throw new ArenaError(400, "BAD_BOT_CODE", `${who} code bot: ${(e as Error).message}`);
+    }
+  }
+  // The SSRF guard (on when the arena serves other machines): refuse an IP-literal or `localhost`
+  // private address now; a host name is checked against what it resolves to on every call.
+  if (webhookGuardOn()) {
+    try {
+      refuseObviouslyPrivate(new URL(agent.url));
+    } catch (e) {
+      if (e instanceof PrivateWebhookAddressError) throw new ArenaError(403, "WEBHOOK_PRIVATE_ADDRESS", `${who} webhook: ${e.message}`);
+      throw e;
+    }
+  }
+  return webhookBot(agent.url);
 }
 
 /** Builds a match from its live file (a new one has no moves yet), replays its moves and starts the clock. */
@@ -251,30 +285,7 @@ function launch(spec: LiveFile): LiveMatch {
     switch (agent.kind) {
       case "house": sources[color] = houseBot(game, agent.bot, Date.now() + n, () => matches.get(spec.id)!.state.gameState); break;
       case "code":
-        // A code bot is trusted code with full access (it can reach `process` through `fetch`), so it only
-        // runs on an arena this machine alone uses. ARENA_ALLOWED_HOSTS is the opt-in to serve other machines.
-        if (servesOtherMachines()) {
-          throw new ArenaError(403, "CODE_BOTS_LOCAL_ONLY", "Code bots run with full access to this machine, so an arena served to other machines (ARENA_ALLOWED_HOSTS is set) refuses them; use a webhook or an external agent instead");
-        }
-        try {
-          sources[color] = compileCodeBot(agent.code);
-        } catch (e) {
-          throw new ArenaError(400, "BAD_BOT_CODE", `${color} code bot: ${(e as Error).message}`);
-        }
-        break;
-      case "webhook":
-        // The SSRF guard (on when the arena serves other machines): refuse an IP-literal or `localhost`
-        // private address now; a host name is checked against what it resolves to on every call.
-        if (webhookGuardOn()) {
-          try {
-            refuseObviouslyPrivate(new URL(agent.url));
-          } catch (e) {
-            if (e instanceof PrivateWebhookAddressError) throw new ArenaError(403, "WEBHOOK_PRIVATE_ADDRESS", `${color} webhook: ${e.message}`);
-            throw e;
-          }
-        }
-        sources[color] = webhookBot(agent.url);
-        break;
+      case "webhook": sources[color] = customSource(agent, color); break;
       case "external": sources[color] = null; seat.token = spec.tokens[color]; break;
     }
     seats[color] = seat;
@@ -481,6 +492,7 @@ export function summarize(m: LiveMatch): MatchSummary {
     ...(m.spec.messages?.length ? { messages: m.spec.messages } : {}),
     ...(m.state.completedAt ? { finishedAt: m.state.completedAt } : {}),
     stats: Object.fromEntries(Object.keys(m.seats).map((c) => [c, seatStats(m, c)])),
+    ...(m.spec.tournament ? { tournament: m.spec.tournament } : {}),
   };
 }
 
@@ -577,6 +589,15 @@ export function submitMove(matchId: string, token: string, input: MoveInput): { 
   m.pending = undefined; // taken now, so a second move or an early wait can't see a stale turn
   resolve(input); // run() applies it on its next tick; wait_for_turn shows the result
   return { san: parsed.san };
+}
+
+/** Resolves when a match ends, with how it ended; null when there's no such match. */
+export async function whenOver(matchId: string): Promise<MatchSummary | null> {
+  resumeMatches();
+  const m = matches.get(matchId);
+  if (!m) return getMatch(matchId);
+  while (m.state.status === "in-progress") await new Promise<void>((resolve) => m.waiters.add(resolve));
+  return summarize(m);
 }
 
 function liveMatch(matchId: string): LiveMatch {
