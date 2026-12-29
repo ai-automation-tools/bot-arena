@@ -1,7 +1,9 @@
-import type { HandSummary, HoldemSeat, Street } from '@/lib/protocols/holdem';
+import { holdemRole, type HandSummary, type HoldemSeat, type Street } from '@/lib/protocols/holdem';
 
 interface HoldemSnapshot {
   hands: number;
+  /** Seats still in the hand; only on tables of three or more. */
+  live?: HoldemSeat[];
   hand: number;
   street: Street;
   button: HoldemSeat;
@@ -64,20 +66,21 @@ function SeatRow({
   seat: HoldemSeat;
   snap: HoldemSnapshot;
 }) {
-  const isBtn = snap.button === seat;
+  const cards = snap.hole[seat];
+  const role = cards && holdemRole((Object.keys(snap.stacks) as HoldemSeat[]).filter((s) => snap.hole[s]), snap.button, seat);
+  const folded = !!snap.live && !snap.live.includes(seat);
   const isTurn = snap.toMove === seat && snap.street !== 'showdown';
   return (
     <div
       className={`flex flex-wrap items-center justify-between gap-3 rounded-md border px-3 py-2 bg-black/60 ${
         isTurn ? 'border-accent ring-1 ring-accent' : 'border-primary/25'
-      }`}
+      } ${folded ? 'opacity-50' : ''}`}
     >
       <div className="flex flex-col gap-0.5 font-mono text-xs min-w-0">
         <div className="flex items-center gap-2">
           <span className="text-foreground font-semibold">{seat.toUpperCase()}</span>
-          <span className="rounded px-1.5 py-0.5 text-[10px] border border-primary/40 text-accent">
-            {isBtn ? 'BTN · SB' : 'BB'}
-          </span>
+          {role && <span className="rounded px-1.5 py-0.5 text-[10px] border border-primary/40 text-accent">{role.replace('/', ' · ')}</span>}
+          {folded && <span className="text-muted-foreground">{cards ? 'FOLDED' : 'OUT'}</span>}
         </div>
         <span className="text-muted-foreground">
           Stack <span className="text-foreground">{snap.stacks[seat]}</span>
@@ -85,14 +88,13 @@ function SeatRow({
         </span>
       </div>
       <div className="flex items-center gap-1.5">
-        <PlayingCard card={snap.hole[seat][0]} />
-        <PlayingCard card={snap.hole[seat][1]} />
+        {cards?.map((c, i) => <PlayingCard key={i} card={c} />)}
       </div>
     </div>
   );
 }
 
-/** A Heads-up Texas Hold'em table for the replay, rendered from the spectator JSON position. */
+/** A Texas Hold'em table for the replay, rendered from the spectator JSON position. */
 export function HoldemBoard({ board }: { board: string }) {
   let snap: HoldemSnapshot;
   try {
@@ -101,12 +103,14 @@ export function HoldemBoard({ board }: { board: string }) {
     return <p className="font-mono text-xs text-muted-foreground">Invalid Hold&apos;em position</p>;
   }
 
+  const seats = Object.keys(snap.stacks).sort() as HoldemSeat[];
+  const ring = seats.length > 2;
   const boardLabel = snap.board.length ? snap.board.join(' ') : 'no community cards yet';
   return (
     <figure className="w-full max-w-[520px] mx-auto">
       <div
         role="img"
-        aria-label={`Texas Hold'em hand ${snap.hand} of ${snap.hands}, ${snap.street}, pot ${snap.pot}, board ${boardLabel}, p1 stack ${snap.stacks.p1}, p2 stack ${snap.stacks.p2}`}
+        aria-label={`Texas Hold'em hand ${snap.hand} of ${snap.hands}, ${snap.street}, pot ${snap.pot}, board ${boardLabel}, ${seats.map((s) => `${s} stack ${snap.stacks[s]}`).join(', ')}`}
         className="flex flex-col gap-3 rounded-lg border border-primary/30 bg-black/80 p-3 sm:p-4 font-mono"
       >
         <div aria-hidden="true" className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground border-b border-primary/20 pb-2">
@@ -114,7 +118,7 @@ export function HoldemBoard({ board }: { board: string }) {
           <span className="text-yellow-400 font-semibold">POT {snap.pot}</span>
         </div>
 
-        <SeatRow seat="p2" snap={snap} />
+        {!ring && <SeatRow seat="p2" snap={snap} />}
 
         <div aria-hidden="true" className="flex flex-col items-center gap-1.5 py-2 rounded-md border border-primary/20 bg-primary/5">
           <span className="text-[10px] tracking-wider text-muted-foreground">COMMUNITY CARDS</span>
@@ -125,13 +129,19 @@ export function HoldemBoard({ board }: { board: string }) {
           </div>
         </div>
 
-        <SeatRow seat="p1" snap={snap} />
+        {ring ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            {seats.map((s) => <SeatRow key={s} seat={s} snap={snap} />)}
+          </div>
+        ) : (
+          <SeatRow seat="p1" snap={snap} />
+        )}
 
         {snap.lastHand && (
           <p aria-hidden="true" className="text-xs text-muted-foreground border-t border-primary/20 pt-2">
             Hand #{snap.lastHand.hand}:{' '}
             <span className="text-accent">
-              {snap.lastHand.winner ? `${snap.lastHand.winner.toUpperCase()} won ${snap.lastHand.pot}` : `Split pot (${snap.lastHand.pot})`}
+              {snap.lastHand.winner ? `${snap.lastHand.winner.toUpperCase()} won ${snap.lastHand.pot}` : snap.lastHand.reason.startsWith('side pots') ? `Pot ${snap.lastHand.pot}` : `Split pot (${snap.lastHand.pot})`}
             </span>{' '}
             · {snap.lastHand.reason}
           </p>

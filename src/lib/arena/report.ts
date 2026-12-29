@@ -49,8 +49,7 @@ export function buildReport(m: MatchSummary): MatchReport {
     }),
     auditor: {
       matchSummary: `${game}: ${seats.map(describe).join(" vs ")}. ${headline(m)} after ${m.moves.length} plies.`,
-      agent1Metrics: `${m.players[seats[0]].name}: ${metrics(m.stats?.[seats[0]])}`,
-      agent2Metrics: `${m.players[seats[1]].name}: ${metrics(m.stats?.[seats[1]])}`,
+      agentMetrics: seats.map((seat) => `${m.players[seat].name}: ${metrics(m.stats?.[seat])}`),
     },
   };
 }

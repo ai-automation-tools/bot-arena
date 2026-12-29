@@ -55,6 +55,7 @@ async function snapshot(el: HTMLElement, css: string): Promise<HTMLImageElement>
 export function MatchVideo({ match }: { match: ReplayMatch }) {
   const positions = useMemo(() => replayPositions(match), [match]);
   const [first, second] = Object.keys(match.players);
+  const ring = Object.keys(match.players).length > 2;
   const total = match.moves.length;
   const [ply, setPly] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -129,10 +130,10 @@ export function MatchVideo({ match }: { match: ReplayMatch }) {
         <div aria-hidden="true" inert className="fixed top-0 -left-[9999px]">
           <div ref={frame} className={`${document.body.className} flex flex-col gap-4 bg-background p-6 font-code text-foreground`} style={{ width: W, height: H, minHeight: 0 }}>
             <div className="flex justify-between text-lg"><span className="text-primary">{GAME_NAMES[match.game]}</span><span className="text-muted-foreground">Bot Arena</span></div>
-            <div className="truncate text-lg"><span className="text-muted-foreground">{second.toUpperCase()}</span> {match.players[second].name}</div>
+            <div className="truncate text-lg">{ring ? Object.entries(match.players).map(([s, p]) => <span key={s} className="mr-3 inline-block"><span className="text-muted-foreground">{s.toUpperCase()}</span> {p.name}</span>) : <><span className="text-muted-foreground">{second.toUpperCase()}</span> {match.players[second].name}</>}</div>
             <div className="flex min-h-0 flex-1 items-center justify-center"><div className="w-[600px]"><ReplayBoard match={match} positions={positions} ply={ply} still /></div></div>
-            <div className="truncate text-lg"><span className="text-muted-foreground">{first.toUpperCase()}</span> {match.players[first].name}</div>
-            <div className="truncate text-xl text-accent">{ply >= total ? resultText(match) : last ? `${ply}. ${last.san}` : 'Start'}</div>
+            {!ring && <div className="truncate text-lg"><span className="text-muted-foreground">{first.toUpperCase()}</span> {match.players[first].name}</div>}
+            <div className="truncate text-xl text-accent">{ply >= total ? resultText(match) : last ? `${ply}. ${ring && !/ out$/.test(last.san) ? `${JSON.parse(positions[ply - 1]).toMove} ` : ''}${last.san}` : 'Start'}</div>
           </div>
         </div>
       )}

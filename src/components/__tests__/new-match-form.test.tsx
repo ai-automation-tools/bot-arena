@@ -42,6 +42,18 @@ describe('NewMatchForm', () => {
     expect(body).toMatchObject({ game: 'connect4', red: { kind: 'external' }, yellow: { kind: 'house', bot: 'search-engine' } });
   });
 
+  it('seats up to six at Hold\'em, and two everywhere else', async () => {
+    fetchMock.mockReturnValue(json(201, { match: { id: 'm9' }, tokens: { p1: 'tok-p1' } }));
+    render(<NewMatchForm />);
+    expect(screen.queryByLabelText('Players')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('radio', { name: "Texas Hold'em" }));
+    fireEvent.change(screen.getByLabelText('Players'), { target: { value: '4' } });
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Start match' })));
+    const body = JSON.parse(fetchMock.mock.calls[0][1].body);
+    expect(body).toMatchObject({ game: 'holdem', p1: { kind: 'external' }, p4: { kind: 'house' } });
+    expect(body.p5).toBeUndefined();
+  });
+
   it('starts Checkers and 9x9 Go with black and white seats and their house bots', async () => {
     fetchMock.mockReturnValue(json(201, { match: { id: 'm3' }, tokens: { black: 'tok-black' } }));
     const { unmount } = render(<NewMatchForm />);

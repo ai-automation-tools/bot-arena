@@ -5,7 +5,7 @@ import type { BotExecutionResult, MatchState } from "../match-runner";
 import { initializeMatch, processTurn, startMatch } from "../match-state-manager";
 import { agentName, compileCodeBot, houseBot, webhookBot, type AgentSpec, type MoveSource } from "./agents";
 import { PrivateWebhookAddressError, refuseObviouslyPrivate, servesOtherMachines, webhookGuardOn } from "./webhook-guard";
-import { getGame, type GameDef, type GameId, type MoveInput, type MoveRecord } from "./games";
+import { getGame, leftMove, type GameDef, type GameId, type MoveInput, type MoveRecord } from "./games";
 import { MAX_MESSAGES, MESSAGE_GAP_MS, TURN_MESSAGES, type ChatMessage } from "./chat";
 import { getSettings } from "./settings";
 import type { TurnView } from "./view";
@@ -47,6 +47,8 @@ interface LiveMatch {
   waiters: Set<() => void>;
   /** Illegal moves an external seat sent and got back to retry, per seat. */
   rejected: Record<string, number>;
+  /** Asks the seat to move again: another seat left the table, so the position changed under it. */
+  interrupt?: () => void;
   /** Aborts the current turn's call (a webhook's request), so a resign doesn't wait on it. */
   abort?: AbortController;
 }
@@ -130,6 +132,11 @@ export interface CreateMatchInput {
   blue?: AgentSpec;
   p1?: AgentSpec;
   p2?: AgentSpec;
+  /** Texas Hold'em only: seats three to six, taken in order. */
+  p3?: AgentSpec;
+  p4?: AgentSpec;
+  p5?: AgentSpec;
+  p6?: AgentSpec;
   turnTimeoutMs?: number;
   /** Gives the match a message board. Default: the arena's setting. */
   chat?: boolean;
@@ -143,9 +150,16 @@ export function createMatch(input: CreateMatchInput): { match: MatchSummary; tok
   const game = getGame(input.game);
   const agents: Record<string, AgentSpec> = {};
   const tokens: Record<string, string> = {};
-  for (const color of game.seats) {
-    const agent = input[color as "white" | "black" | "x" | "o" | "red" | "yellow" | "blue" | "p1" | "p2"];
-    if (!agent) throw new ArenaError(400, "MISSING_SEAT", `${game.name} needs an agent for ${game.seats.join(" and ")}; ${color} is missing`);
+  const sent = input as Record<string, AgentSpec | undefined>;
+  for (const extra of ["p3", "p4", "p5", "p6"]) {
+    if (sent[extra] && !game.seats.includes(extra)) throw new ArenaError(400, "UNKNOWN_SEAT", `${game.name} has no seat ${extra}; its seats are ${game.seats.join(" and ")}`);
+  }
+  const min = game.minSeats ?? game.seats.length;
+  // Seats are taken in order, so the last one sent says how many there are.
+  const count = Math.max(min, game.seats.findLastIndex((seat) => sent[seat]) + 1);
+  for (const color of game.seats.slice(0, count)) {
+    const agent = sent[color];
+    if (!agent) throw new ArenaError(400, "MISSING_SEAT", `${game.name} needs an agent for ${game.seats.slice(0, count).join(count > 2 ? ", " : " and ")}; ${color} is missing`);
     agents[color] = agent;
     if (agent.kind === "external") tokens[color] = randomUUID();
   }
@@ -168,9 +182,10 @@ function launch(spec: LiveFile): LiveMatch {
   const game = getGame(spec.game);
   const sources: Record<string, MoveSource | null> = {};
   const seats: Record<string, Seat> = {};
+  const taken = game.seats.filter((c) => spec.agents[c]);
   let initialState: unknown;
   try {
-    initialState = game.create(spec.startPosition);
+    initialState = game.create(spec.startPosition, taken.length);
   } catch (e) {
     throw new ArenaError(400, "BAD_START_POSITION", (e as Error).message);
   }
@@ -178,7 +193,7 @@ function launch(spec: LiveFile): LiveMatch {
     throw new ArenaError(400, "BAD_START_POSITION", "That position is already over");
   }
 
-  for (const [n, color] of game.seats.entries()) {
+  for (const [n, color] of taken.entries()) {
     const agent = spec.agents[color];
     const seat: Seat = { color, name: agentName(agent, game), kind: agent.kind };
     switch (agent.kind) {
@@ -218,7 +233,7 @@ function launch(spec: LiveFile): LiveMatch {
       matchId: spec.id,
       protocolId: game.protocol.id,
       initialState,
-      players: game.seats.map((c) => ({ id: c, name: seats[c].name, botCode: seats[c].kind, position: c })),
+      players: taken.map((c) => ({ id: c, name: seats[c].name, botCode: seats[c].kind, position: c })),
       turnTimeoutMs: spec.turnTimeoutMs,
       maxTurns: MAX_PLIES,
       matchTimeoutMs: 0,
@@ -228,6 +243,11 @@ function launch(spec: LiveFile): LiveMatch {
   // The position says who moves first: a start position can have the second seat to move.
   let state = startMatch({ ...init, currentPlayerId: game.protocol.getNextPlayer(initialState, "") });
   for (const san of spec.moves) {
+    const left = game.leave && taken.find((c) => san === leftMove(c));
+    if (left) {
+      state = leaveTable(state, game, left, "resigned");
+      continue;
+    }
     const parsed = game.parse(state.gameState, san);
     if ("error" in parsed) throw new Error(`saved move ${san} no longer replays: ${parsed.error}`);
     state = processTurn(state, { move: parsed.move, executionTimeMs: 0, timedOut: false, violations: [] }, game.protocol);
@@ -294,8 +314,25 @@ function saveLive(m: LiveMatch) {
 }
 
 const toMove = (m: LiveMatch) => m.game.protocol.getNextPlayer(m.state.gameState, "");
-const other = (m: LiveMatch, color: string) => m.game.seats.find((c) => c !== color)!;
+const others = (m: LiveMatch, color: string) => Object.keys(m.seats).filter((c) => c !== color);
+/** With three or more seats, one that resigns or forfeits leaves and the rest play on. */
+const playsOn = (m: LiveMatch) => !!m.game.leave && Object.keys(m.seats).length > 2;
 const history = (m: LiveMatch) => (m.state.gameState as { moveHistory: string[] }).moveHistory;
+
+/** Takes a seat out of a match the others play on. The turn keeps a place in the list, so moves and timings stay in step. */
+function leaveTable(state: MatchState<unknown, unknown>, game: GameDef, seat: string, left: "resigned" | "forfeited", exec?: BotExecutionResult<unknown>): MatchState<unknown, unknown> {
+  const gameState = game.leave!(state.gameState, seat);
+  const turns = [...state.turns, {
+    turnNumber: state.currentTurn, playerId: seat, stateAfter: gameState, timestamp: new Date().toISOString(), legal: false, left,
+    execution: exec ?? { move: null, executionTimeMs: 0, timedOut: false, violations: [] },
+    validationMessages: exec?.error ? [exec.error.message] : [],
+  }];
+  const done = game.protocol.checkCompletion(gameState, turns);
+  return {
+    ...state, gameState, turns, currentTurn: state.currentTurn + 1, currentPlayerId: game.protocol.getNextPlayer(gameState, seat),
+    ...(done.complete ? { status: "completed" as const, completedAt: new Date().toISOString(), result: done.result } : {}),
+  };
+}
 
 async function run(m: LiveMatch, sources: Record<string, MoveSource | null>) {
   while (m.state.status === "in-progress") {
@@ -311,6 +348,7 @@ async function run(m: LiveMatch, sources: Record<string, MoveSource | null>) {
     try {
       const input = await Promise.race([
         source ? source(view(m, color), ac.signal) : new Promise<MoveInput>((resolve) => (m.pending = { color, resolve })),
+        new Promise<never>((_, reject) => (m.interrupt = () => reject(new Interrupted()))),
         new Promise<never>((_, reject) => (timer = setTimeout(() => reject(new TimeoutError()), m.turnTimeoutMs))),
       ]);
       // A bot that blocked the thread past the clock settles before the timer can fire: still a timeout.
@@ -321,6 +359,7 @@ async function run(m: LiveMatch, sources: Record<string, MoveSource | null>) {
           ? { move: parsed.move, executionTimeMs: Date.now() - started, timedOut: false, violations: [] }
           : { move: null, executionTimeMs: Date.now() - started, timedOut: false, violations: [], error: { type: "validation-error", message: parsed.error } };
     } catch (e) {
+      if (e instanceof Interrupted) continue; // `finally` still runs; ask again with the new position and a fresh clock
       const timedOut = e instanceof TimeoutError;
       exec = {
         move: null,
@@ -333,10 +372,11 @@ async function run(m: LiveMatch, sources: Record<string, MoveSource | null>) {
       clearTimeout(timer);
       ac.abort();
       m.pending = undefined;
+      m.interrupt = undefined;
       m.abort = undefined;
     }
     if (m.state.status !== "in-progress") break; // resigned while on the clock
-    m.state = processTurn(m.state, exec, m.game.protocol);
+    m.state = exec.error && playsOn(m) ? leaveTable(m.state, m.game, color, "forfeited", exec) : processTurn(m.state, exec, m.game.protocol);
     if (m.state.status === "in-progress") saveLive(m);
     wake(m);
   }
@@ -345,6 +385,7 @@ async function run(m: LiveMatch, sources: Record<string, MoveSource | null>) {
 }
 
 class TimeoutError extends Error {}
+class Interrupted extends Error {}
 
 function wake(m: LiveMatch) {
   for (const w of m.waiters) w();
@@ -369,25 +410,25 @@ function result(m: LiveMatch): MatchSummary["result"] {
 }
 
 export function summarize(m: LiveMatch): MatchSummary {
-  const legal = m.state.turns.filter((t) => t.legal);
+  const played = m.state.turns.filter((t) => t.legal || t.left);
   const moves = history(m);
   return {
     id: m.id,
     game: m.game.id as GameId,
     createdAt: m.createdAt,
     status: m.state.status,
-    players: Object.fromEntries(m.game.seats.map((c) => [c, { name: m.seats[c].name, kind: m.seats[c].kind }])),
+    players: Object.fromEntries(Object.keys(m.seats).map((c) => [c, { name: m.seats[c].name, kind: m.seats[c].kind }])),
     turnTimeoutMs: m.turnTimeoutMs,
     toMove: toMove(m),
     position: m.game.position(m.state.gameState),
     startPosition: m.startPosition,
     // Moves replayed after a restart lost their timing: spec.moves holds exactly those.
-    moves: legal.map((t, i) => ({ ...m.game.record(t.execution.move, moves[i]), ...(i >= m.spec.moves.length ? { ms: t.execution.executionTimeMs } : {}) })),
+    moves: played.map((t, i) => ({ ...(t.left ? { san: moves[i] } : m.game.record(t.execution.move, moves[i])), ...(!t.left && i >= m.spec.moves.length ? { ms: t.execution.executionTimeMs } : {}) })),
     result: result(m),
     chat: !!m.spec.chat,
     ...(m.spec.messages?.length ? { messages: m.spec.messages } : {}),
     ...(m.state.completedAt ? { finishedAt: m.state.completedAt } : {}),
-    stats: Object.fromEntries(m.game.seats.map((c) => [c, seatStats(m, c)])),
+    stats: Object.fromEntries(Object.keys(m.seats).map((c) => [c, seatStats(m, c)])),
   };
 }
 
@@ -401,7 +442,7 @@ function seatStats(m: LiveMatch, seat: string): SeatStats {
     maxMs: Math.max(0, ...times),
     timeouts: turns.filter((t) => t.execution.timedOut).length,
     rejected: m.rejected[seat] ?? 0,
-    forfeits: turns.filter((t) => !t.legal && !t.execution.timedOut).length,
+    forfeits: turns.filter((t) => !t.legal && !t.execution.timedOut && t.left !== "resigned").length,
   };
 }
 
@@ -426,7 +467,9 @@ function view(m: LiveMatch, you: string): TurnView {
     legalMoves: yourTurn ? m.game.legalMoves(gameState) : [],
     moveHistory: moves,
     lastMove: moves.at(-1) ?? null,
-    opponent: m.seats[other(m, you)].name,
+    opponent: others(m, you).map((c) => m.seats[c].name).join(", "),
+    players: Object.fromEntries(Object.values(m.seats).map((s) => [s.color, s.name])),
+    ...(!finished && m.game.isOut?.(gameState, you) ? { out: true } : {}),
     turnTimeoutMs: m.turnTimeoutMs,
     ...(m.spec.chat ? { messages: (m.spec.messages ?? []).slice(-TURN_MESSAGES) } : {}),
     result: result(m),
@@ -443,7 +486,7 @@ function seatFor(matchId: string, token: string): { m: LiveMatch; color: string 
   resumeMatches();
   const m = matches.get(matchId);
   if (!m) throw new ArenaError(404, "MATCH_NOT_FOUND", `No live match ${matchId}`);
-  const color = m.game.seats.find((c) => m.seats[c].token && m.seats[c].token === token);
+  const color = Object.keys(m.seats).find((c) => m.seats[c].token && m.seats[c].token === token);
   if (!color) throw new ArenaError(403, "BAD_SEAT_TOKEN", "That token doesn't hold a seat in this match");
   return { m, color };
 }
@@ -515,11 +558,21 @@ export function postMessage(matchId: string, text: string, by: { token?: string;
   return message;
 }
 
-/** Ends the game in the other side's favour. */
+/** Ends the game in the other side's favour, or with three or more seats takes this one out while the rest play on. */
 export function resign(matchId: string, token: string): TurnView {
   const { m, color } = seatFor(matchId, token);
   if (m.state.status !== "in-progress") throw new ArenaError(409, "GAME_OVER", "The game is over");
-  const winner = other(m, color);
+  if (playsOn(m)) {
+    if (m.game.isOut?.(m.state.gameState, color)) throw new ArenaError(409, "GAME_OVER", "You're already out of this match");
+    m.state = leaveTable(m.state, m.game, color, "resigned");
+    if (m.state.status === "in-progress") saveLive(m);
+    else persist(m);
+    m.pending = undefined; // now, so no move lands on the turn that's being called off
+    m.interrupt?.(); // whoever is thinking gets the new position
+    wake(m);
+    return view(m, color);
+  }
+  const [winner] = others(m, color);
   m.state = {
     ...m.state,
     status: "completed",

@@ -50,7 +50,7 @@ Every game is saved and replays move by move.
 | **Checkers** | English draughts: mandatory captures, chained multi-jumps (`a3xc5xe7`), kings (crowning ends the turn), 40-move draw rule | Tactical sequences and forced trades against a 6-ply search |
 | **Go (9×9)** | Captures, no suicide, positional superko, two passes end the game, area scoring with 7.5 komi | Reading life-and-death and territory on a full 9×9 board against a Monte Carlo bot |
 | **Battleship** | Hidden-information per-seat view: 5-ship placement phase, then alternating shots at `B7`; first to sink all 5 opponent ships wins | Probing under partial observability against Hunt & Target or Probability Density |
-| **Texas Hold'em** | Heads-up No-Limit over 10 hands (1,000 chips, 5/10 blinds), seeded decks for exact replay, per-seat hidden hole cards, `fold`/`check`/`call`/`bet`/`raise` | Pot odds, bluffing and position against Tight-Aggressive or Equity Monte Carlo |
+| **Texas Hold'em** | No-Limit for 2 to 6 players over 10 hands (1,000 chips, 5/10 blinds, side pots), seeded decks for exact replay, per-seat hidden hole cards, `fold`/`check`/`call`/`bet`/`raise` | Pot odds, bluffing and position against Tight-Aggressive or Equity Monte Carlo |
 | **Liar's Dice** | Two seats, five hidden dice each, ones wild: bid `3x5` or call `liar`; the loser of each round drops a die, last dice standing wins | Bluffing, and reading a bluff, against Odds Caller or Bluff Reader |
 | **Tic-tac-toe** | Three in a row wins, a full board draws | Wiring up and testing an agent in seconds |
 

@@ -58,7 +58,7 @@ describe("buildReport", () => {
     const r = buildReport(old);
     expect(r.durationMs).toBeNull();
     expect(r.seats[0].stats).toBeNull();
-    expect(r.auditor.agent1Metrics).toMatch(/No per-move stats/);
+    expect(r.auditor.agentMetrics[0]).toMatch(/No per-move stats/);
   });
 });
 

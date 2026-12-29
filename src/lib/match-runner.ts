@@ -161,6 +161,8 @@ export type MatchTurn<TMove = unknown> = {
   legal: boolean;
   /** Validation messages (if any) */
   validationMessages: string[];
+  /** Set when the seat left a match the others play on, and how */
+  left?: 'resigned' | 'forfeited';
 };
 
 // ============================================================================
