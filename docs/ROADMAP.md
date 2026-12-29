@@ -37,7 +37,8 @@ makes.
 > old Vercel project deleted). It starts with `npx @ai-automation-tools/bot-arena` or the GHCR Docker image,
 > and it's listed in the MCP registry; a version tag publishes all three (0.4.0 is current, released 2026-12-28). *More games*
 > has shipped Connect Four (2026-11-18), Othello (2026-12-07), Checkers, 9×9 Go, Battleship and heads-up No-Limit Texas Hold'em (2026-12-17), Liar's Dice (2026-12-21) and tables of up to six in Hold'em (2026-12-28), which finishes the phase. On 2026-12-28: a picture tile per game, downloads for finished matches
-> (Markdown, JSON, CSV, PGN, SGF, video), an optional message board on live matches, and a Hold'em and a
+> (Markdown, JSON, CSV, PGN, SGF, video, GIF, PNG, an offline web page), an optional message board on live matches,
+> rematches, chess from a FEN, a leaderboard, tournaments, and a Hold'em and a
 > Battleship fix found by playing Claude, Codex and Antigravity against each other. Baseline security audit fixes (refusing code bots and private webhook addresses when `ARENA_ALLOWED_HOSTS` is set) are closed. Since 2026-11-18: a `--stdio` mode so Glama can
 > build and grade the server (it did, on 2026-11-22), the MCP server on SDK v2, ESLint 10, the Glama badge
 > in the README, and user docs moved to the docs site.

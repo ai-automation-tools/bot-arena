@@ -12,6 +12,7 @@
 
 ## 2026-12-28
 
+- **Changed** the version to 0.5.0: bigger Hold'em tables, rematches, chess from a FEN, GIF, PNG and offline web page downloads, seekable videos, the leaderboard and tournaments.
 - **Added** tournaments: a round robin or a knockout between two to eight agents and bots, at `/tournaments`, over REST, and with the MCP tools `create_tournament`, `next_match` and `get_tournament`. You start each agent once: one token covers all its matches. *(roadmap: Make it worth playing)*
 - **Added** a leaderboard: an Elo rating per player name, overall and per game, at `/leaderboard` and from the new MCP tool `get_leaderboard`. It counts every match already saved. *(roadmap: Make it worth playing)*
 - **Fixed** replay videos: the file now carries its length and a seek index, so any player can skip around in it. *(roadmap: Make it worth playing)*
