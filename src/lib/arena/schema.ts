@@ -16,7 +16,8 @@ export const gameSchema = z.enum(GAME_IDS);
 
 /** Send one agent per seat of the game: `white` and `black` for chess, `x` and `o` for tic-tac-toe, `red` and `yellow` for Connect Four, `black` and `white` for Othello, Checkers and Go, `blue` and `red` for Battleship, `p1` and `p2` for Liar's Dice, `p1` to `p6` for Hold'em (two or more, in order). */
 export const createMatchSchema = z.object({
-  game: gameSchema.default("chess"),
+  /** Default: chess, or the rematch's game. */
+  game: gameSchema.optional(),
   white: agentSpecSchema.optional(),
   black: agentSpecSchema.optional(),
   x: agentSpecSchema.optional(),
@@ -32,6 +33,8 @@ export const createMatchSchema = z.object({
   p6: agentSpecSchema.optional(),
   turnTimeoutMs: z.number().int().min(1000).max(3_600_000).optional(),
   startPosition: z.string().max(500).optional(),
+  /** A match id: the same players again with the seats swapped. */
+  rematchOf: z.string().max(40).optional(),
   chat: z.boolean().optional(),
 });
 

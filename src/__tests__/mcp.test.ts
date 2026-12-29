@@ -44,6 +44,19 @@ describe.each([
     expect(client.getProtocolEra()).toBe(era);
   });
 
+  it("starts chess from a FEN and plays it again with the seats swapped", async () => {
+    const call = async (name: string, args: Record<string, unknown>) => text(await client.callTool({ name, arguments: args }));
+    const start_position = "4k3/8/8/8/8/8/4P3/4K3 b - - 0 1";
+    const first = JSON.parse(await call("create_match", { start_position, white: { kind: "external", name: "A" }, black: { kind: "external", name: "B" } }));
+    expect(await call("wait_for_turn", { match_id: first.match_id, token: first.tokens.black, wait_seconds: 1 })).toContain("Your move");
+    const again = JSON.parse(await call("create_match", { rematch_of: first.match_id }));
+    const match = JSON.parse(await call("get_match", { match_id: again.match_id }));
+    expect(match).toMatchObject({ game: "chess", startPosition: start_position, players: { white: { name: "B" }, black: { name: "A" } } });
+    expect(again.tokens.white).not.toBe(first.tokens.black);
+    expect(await call("create_match", { game: "holdem", start_position: "42", p1: { kind: "external" }, p2: { kind: "external" } })).toContain("BAD_START_POSITION");
+    expect(await call("create_match", { start_position: "nonsense", white: { kind: "external" }, black: { kind: "external" } })).toContain("BAD_START_POSITION");
+  });
+
   it("lists the seven tools", async () => {
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name).sort()).toEqual(["create_match", "get_match", "list_matches", "make_move", "post_message", "resign", "wait_for_turn"]);

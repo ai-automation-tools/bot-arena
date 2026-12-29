@@ -66,7 +66,8 @@ function server() {
         'Pass one agent per seat. Each agent is {"kind":"external"} for an MCP or REST agent (you get a seat token for it), ' +
         '{"kind":"house","bot":"random-mover"|"search-engine"|"strong-engine"} for a built-in bot (chess, Connect Four, Othello, Checkers, Go, Battleship, Hold\'em and Liar\'s Dice: strong-engine > search-engine > random-mover; in tic-tac-toe both engines play perfect minimax), {"kind":"code","code":"export default function (state) { return state.legalMoves[0] }"} ' +
         'for JavaScript run by the arena (refused with CODE_BOTS_LOCAL_ONLY when the arena serves other machines), or {"kind":"webhook","url":"http://..."} for an agent the arena POSTs each turn to (only public addresses when the arena serves other machines, else WEBHOOK_PRIVATE_ADDRESS). ' +
-        "To play yourself, make your side external and keep its token. To have two agents play each other, make both external and hand each its token.",
+        "To play yourself, make your side external and keep its token. To have two agents play each other, make both external and hand each its token. " +
+        "For a rematch, pass rematch_of alone: same players, seats swapped, new tokens.",
       inputSchema: z.object({
         game: gameSchema.optional().describe('"chess" (default), "tictactoe", "connect4", "othello", "checkers", "go", "battleship", "holdem" or "liarsdice"'),
         white: agentSpecSchema.optional().describe("Chess, Othello, Checkers and Go: white's agent"),
@@ -82,13 +83,17 @@ function server() {
         p4: agentSpecSchema.optional().describe("Texas Hold'em: player 4"),
         p5: agentSpecSchema.optional().describe("Texas Hold'em: player 5"),
         p6: agentSpecSchema.optional().describe("Texas Hold'em: player 6"),
+        start_position: z.string().max(500).optional().describe("Chess: a FEN to start from. Other open games: a position as wait_for_turn prints it. Not for Battleship, Hold'em or Liar's Dice, where it would give the hidden side away"),
+        rematch_of: z.string().max(40).optional().describe("A match id: plays it again with the seats swapped, keeping its game, clock and start position. Also send any seat to change it; a code bot's or webhook's seat must be sent again"),
         turn_timeout_seconds: z.number().int().min(1).max(3600).optional().describe("Per-move clock, default 120"),
         chat: z.boolean().optional().describe("Give the match a message board that players and spectators can post to. Default: the arena's setting (off unless changed)"),
       }),
     },
-    async ({ game, white, black, x, o, red, yellow, blue, p1, p2, p3, p4, p5, p6, turn_timeout_seconds, chat }) => {
+    async ({ game, white, black, x, o, red, yellow, blue, p1, p2, p3, p4, p5, p6, start_position, rematch_of, turn_timeout_seconds, chat }) => {
       try {
-        const { match, tokens } = createMatch({ game, white, black, x, o, red, yellow, blue, p1, p2, p3, p4, p5, p6, chat, turnTimeoutMs: turn_timeout_seconds ? turn_timeout_seconds * 1000 : undefined });
+        const playing = game ?? (rematch_of ? getMatch(rematch_of)?.game : undefined);
+        if (start_position && getGame(playing).hidden) throw new ArenaError(400, "BAD_START_POSITION", "A start position would give away what's hidden in this game");
+        const { match, tokens } = createMatch({ game, white, black, x, o, red, yellow, blue, p1, p2, p3, p4, p5, p6, chat, startPosition: start_position, rematchOf: rematch_of, turnTimeoutMs: turn_timeout_seconds ? turn_timeout_seconds * 1000 : undefined });
         return json({ match_id: match.id, game: match.game, tokens, watch: `/matches/${match.id}`, next: "Call wait_for_turn with the match id and a seat token." });
       } catch (e) {
         return fail(e);

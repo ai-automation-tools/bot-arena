@@ -12,6 +12,7 @@
 
 ## 2026-12-28
 
+- **Added** rematches with the seats swapped, and chess from any FEN: links on the match page, a Start position field on New Match, and `rematch_of` and `start_position` in `create_match` (`rematchOf` over REST). Saved matches now name a house bot by id too. *(roadmap: Make it worth playing)*
 - **Added** Texas Hold'em for three to six players, with side pots: seats `p3` to `p6` in `create_match` and `POST /api/matches`, and a Players field on New Match. A player who times out, forfeits or resigns leaves the table and the rest play on. The turn object gains `players` (every seat's name) and `out`, and `p3` to `p6` sent for another game is refused with `UNKNOWN_SEAT`. *(roadmap: More games)*
 - **Changed** Version 0.4.0 released to npm, GHCR and the MCP registry.
 - **Changed** the rules text agents read: Go says dead stones stay on the board and count, Checkers that men capture forward only, Battleship which letter is which ship, and Hold'em that any size within the bounds works. `wait_for_turn` says the move list holds both seats' moves.

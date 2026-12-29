@@ -5,6 +5,7 @@ import type { BotExecutionResult, MatchState } from "../match-runner";
 import { initializeMatch, processTurn, startMatch } from "../match-state-manager";
 import { agentName, compileCodeBot, houseBot, webhookBot, type AgentSpec, type MoveSource } from "./agents";
 import { PrivateWebhookAddressError, refuseObviouslyPrivate, servesOtherMachines, webhookGuardOn } from "./webhook-guard";
+import { HOUSE_BOTS, type HouseBotId } from "../house-bots";
 import { getGame, leftMove, type GameDef, type GameId, type MoveInput, type MoveRecord } from "./games";
 import { MAX_MESSAGES, MESSAGE_GAP_MS, TURN_MESSAGES, type ChatMessage } from "./chat";
 import { getSettings } from "./settings";
@@ -27,6 +28,8 @@ export interface Seat {
   color: string;
   name: string;
   kind: AgentSpec["kind"];
+  /** House seats only: which one. */
+  bot?: HouseBotId;
   /** External seats only: the token an agent plays with. Never sent to the browser UI. */
   token?: string;
 }
@@ -75,7 +78,7 @@ export interface MatchSummary {
   createdAt: string;
   status: MatchState["status"];
   /** Keyed by seat, first mover first. */
-  players: Record<string, { name: string; kind: Seat["kind"] }>;
+  players: Record<string, { name: string; kind: Seat["kind"]; bot?: HouseBotId }>;
   turnTimeoutMs: number;
   toMove: string;
   /** Chess: FEN. Tic-tac-toe: 9 cells in reading order. */
@@ -142,11 +145,60 @@ export interface CreateMatchInput {
   chat?: boolean;
   /** A start position: a FEN for chess, 9 cells for tic-tac-toe, 42 for Connect Four, 64 for Othello/Checkers, 81 for Go, or a seed like "seed=42;hands=10" for Hold'em ("seed=42" for Liar's Dice). */
   startPosition?: string;
+  /** A match to play again with the seats swapped (see `rematchSetup`); anything else sent here wins over it. */
+  rematchOf?: string;
+}
+
+export interface RematchSetup {
+  game: GameId;
+  /** By seat. Saved games don't keep a code bot's code or a webhook's URL, so those come without. */
+  seats: Record<string, { kind: Seat["kind"]; name?: string; bot?: HouseBotId }>;
+  turnTimeoutMs: number;
+  chat: boolean;
+  startPosition?: string;
+}
+
+/**
+ * The same players again, each one seat further round: with two seats the colours swap. A custom start
+ * position is kept, except in hidden-information games, where the players have since seen the whole deal.
+ */
+export function rematchSetup(m: MatchSummary): RematchSetup {
+  const game = getGame(m.game);
+  const seats = Object.keys(m.players);
+  return {
+    game: m.game,
+    seats: Object.fromEntries(seats.map((seat, i) => {
+      const { name, kind, bot } = m.players[seats[(i + 1) % seats.length]];
+      if (kind !== "house") return [seat, { kind, name }];
+      // Games saved before 2026-12-28 have the bot's name only.
+      const id = bot ?? (Object.keys(HOUSE_BOTS) as HouseBotId[]).find((b) => game.houseBotName(b) === name) ?? "search-engine";
+      return [seat, { kind, bot: id, ...(name === game.houseBotName(id) ? {} : { name }) }];
+    })),
+    turnTimeoutMs: m.turnTimeoutMs,
+    chat: !!m.chat,
+    ...(!game.hidden && m.startPosition !== game.position(game.create()) ? { startPosition: m.startPosition } : {}),
+  };
+}
+
+function withRematch(input: CreateMatchInput): CreateMatchInput {
+  if (!input.rematchOf) return input;
+  const before = getMatch(input.rematchOf);
+  if (!before) throw new ArenaError(404, "MATCH_NOT_FOUND", `No match ${input.rematchOf} to play again`);
+  if (input.game && input.game !== before.game) throw new ArenaError(400, "INVALID_REQUEST", `Match ${before.id} is ${before.game}; a rematch can't change the game`);
+  const { seats, ...rest } = rematchSetup(before);
+  const sent = Object.fromEntries(Object.entries(input).filter(([, v]) => v !== undefined));
+  for (const [seat, { kind }] of Object.entries(seats)) {
+    if ((kind === "code" || kind === "webhook") && !sent[seat]) {
+      throw new ArenaError(400, "MISSING_SEAT", `${seat} goes to a ${kind === "code" ? "code bot, and saved games don't keep its code" : "webhook, and saved games don't keep its URL"}; send ${seat}'s agent with the rematch`);
+    }
+  }
+  return { ...rest, ...(seats as Record<string, AgentSpec>), ...sent };
 }
 
 /** Creates and starts a match. Returns its summary plus a token for each external seat. */
-export function createMatch(input: CreateMatchInput): { match: MatchSummary; tokens: Record<string, string> } {
+export function createMatch(request: CreateMatchInput): { match: MatchSummary; tokens: Record<string, string> } {
   resumeMatches();
+  const input = withRematch(request);
   const game = getGame(input.game);
   const agents: Record<string, AgentSpec> = {};
   const tokens: Record<string, string> = {};
@@ -195,7 +247,7 @@ function launch(spec: LiveFile): LiveMatch {
 
   for (const [n, color] of taken.entries()) {
     const agent = spec.agents[color];
-    const seat: Seat = { color, name: agentName(agent, game), kind: agent.kind };
+    const seat: Seat = { color, name: agentName(agent, game), kind: agent.kind, ...(agent.kind === "house" ? { bot: agent.bot } : {}) };
     switch (agent.kind) {
       case "house": sources[color] = houseBot(game, agent.bot, Date.now() + n, () => matches.get(spec.id)!.state.gameState); break;
       case "code":
@@ -417,7 +469,7 @@ export function summarize(m: LiveMatch): MatchSummary {
     game: m.game.id as GameId,
     createdAt: m.createdAt,
     status: m.state.status,
-    players: Object.fromEntries(Object.keys(m.seats).map((c) => [c, { name: m.seats[c].name, kind: m.seats[c].kind }])),
+    players: Object.fromEntries(Object.keys(m.seats).map((c) => [c, { name: m.seats[c].name, kind: m.seats[c].kind, bot: m.seats[c].bot }])),
     turnTimeoutMs: m.turnTimeoutMs,
     toMove: toMove(m),
     position: m.game.position(m.state.gameState),
