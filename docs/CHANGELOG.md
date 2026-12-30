@@ -10,6 +10,10 @@
 
 ---
 
+## 2026-12-29
+
+- **Fixed** `npx @ai-automation-tools/bot-arena` on Windows when run from a folder on another drive than the npm cache (from `D:\` with the cache on `C:\`, say): it printed its address, then answered every page and API call with a 500. In 0.4.0 too. CI now starts the packed launcher that way on Windows.
+
 ## 2026-12-28
 
 - **Added** commentary on live matches: a panel on the match page, in analyst, hype or debug style, for every game, from the new `GET /api/matches/:id/commentary`. It's filled in from a template unless you set `ARENA_COMMENTARY_KEY` and `ARENA_COMMENTARY_MODEL`; then an AI model writes it, over OpenAI's API or any compatible one, such as a local Ollama (`ARENA_COMMENTARY_URL`). The model is called only while the match page is open, at most once every 10 seconds per match and style. *(roadmap: Make it worth playing)*

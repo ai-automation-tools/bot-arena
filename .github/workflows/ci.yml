@@ -85,6 +85,35 @@ jobs:
           name: npm-package
           path: ${{ runner.temp }}/ai-automation-tools-bot-arena-*.tgz
 
+  npm-package-windows:
+    # The launcher on Windows, started from another drive than the one the package is installed on: the npm cache is
+    # usually on C: while people run npx from anywhere. It used to answer every request with a 500 there.
+    needs: npm-package
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - uses: actions/download-artifact@v7
+        with:
+          name: npm-package
+          path: ${{ runner.temp }}
+      - name: Install the tarball on one drive and start bot-arena from the other
+        shell: bash
+        run: |
+          here=$(cygpath -m "$RUNNER_TEMP"); drive=${here:0:1}
+          other=$([ "${drive,,}" = c ] && echo D || echo C)
+          mkdir "$here/try" && cd "$here/try" && npm init -y > /dev/null
+          npm install --no-audit --no-fund "$here"/ai-automation-tools-bot-arena-*.tgz
+          bin="$here/try/node_modules/@ai-automation-tools/bot-arena/bin/bot-arena.mjs"
+          mkdir -p "$other:/arena-cwd" && cd "$other:/arena-cwd"
+          echo "package on $drive:, started from $(pwd -W)"
+          node "$bin" --port 9100 --data "$here/games" > "$here/arena.log" 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://localhost:9100/api/health && break; sleep 1; done
+          curl -sf -o /dev/null http://localhost:9100/new && curl -sf -o /dev/null http://localhost:9100/api/matches \
+            || { cat "$here/arena.log"; exit 1; }
+
   docker:
     runs-on: ubuntu-latest
     timeout-minutes: 15
