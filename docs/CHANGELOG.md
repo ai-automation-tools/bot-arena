@@ -12,6 +12,7 @@
 
 ## 2026-12-29
 
+- **Added** security headers on every page and API answer: `Content-Security-Policy: frame-ancestors` (only pages on this machine can show the arena in a frame), `X-Content-Type-Options: nosniff` and `Referrer-Policy: same-origin`. `X-Powered-By` is no longer sent. *(roadmap: Technical test findings)*
 - **Fixed** `GET` and `DELETE /api/mcp` answer 405 with `Allow: POST` at once. A `GET` for an event stream used to get no answer at all, so a client that opened the optional stream waited out its own timeout, and `DELETE` answered 200. *(roadmap: Technical test findings)*
 - **Fixed** `npx @ai-automation-tools/bot-arena` on Windows when run from a folder on another drive than the npm cache (from `D:\` with the cache on `C:\`, say): it printed its address, then answered every page and API call with a 500. In 0.4.0 too. CI now starts the packed launcher that way on Windows.
 
