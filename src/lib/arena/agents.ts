@@ -54,7 +54,8 @@ const context = vm.createContext({
 });
 new vm.Script(workerData.body, { filename: "bot.js" }).runInContext(context, { timeout: workerData.limit });
 if (typeof context.__bot !== "function") context.__bot = context.bot;
-parentPort.on("message", async (view) => {
+if (workerData.check) parentPort.postMessage({ ok: typeof context.__bot === "function" }); // checkCodeBot: loaded, nothing to play
+else parentPort.on("message", async (view) => {
   try {
     context.__args = [view, { timeoutMs: view.turnTimeoutMs, playerId: view.you }];
     parentPort.postMessage({ move: await vm.runInContext("__bot(...__args)", context, { timeout: workerData.limit }) });
@@ -64,24 +65,60 @@ parentPort.on("message", async (view) => {
 });
 `;
 
+const NO_BOT = "Code bot must `export default function (state, config) { ... }` or define `function bot(state, config)`";
+// `export default function (state, config) {}` is the documented shape; plain `function bot(...)` works too.
+const botBody = (code: string) => code.replace(/export\s+default\s+/, "globalThis.__bot = ");
+
+/** Bot code whose top-level code has run and defined a bot, so it needn't be run again to check it. */
+const loaded = new Set<string>();
+function remember(body: string) {
+  if (loaded.size >= 200) loaded.clear(); // a cache, not a record: forgetting one only means checking it again
+  loaded.add(body);
+}
+
+/**
+ * Loads a code bot in a worker thread to check it: it parses, its top-level code finishes inside the limit, and
+ * it defines a bot. Rejects with the reason otherwise. The routes that create matches await this first, because
+ * the same check in `compileCodeBot` runs on the server's own thread, where top-level code that never returns
+ * (`while (true) {}`) stopped every request until the limit fired.
+ */
+export function checkCodeBot(code: string, limit = CODE_SYNC_LIMIT_MS): Promise<void> {
+  const body = botBody(code);
+  if (loaded.has(body)) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    const w = new Worker(WORKER_SOURCE, { eval: true, workerData: { body, limit, check: true } });
+    const settle = (e?: Error) => {
+      void w.terminate(); // a timer the bot set at load would keep the thread alive
+      if (e) return reject(e);
+      remember(body);
+      resolve();
+    };
+    w.once("message", (m: { ok: boolean }) => settle(m.ok ? undefined : new Error(NO_BOT)));
+    w.once("error", (e: Error) => settle(/timed out/i.test(e.message) ? new Error(`its top-level code was still running after ${limit / 1000} seconds; it should only define the bot, and do its thinking when called`) : e));
+    w.once("exit", () => reject(new Error("Code bot stopped while loading"))); // ignored once settled
+  });
+}
+
 /**
  * Checks the code here, so a bad bot is refused before the match exists, then runs each call in a worker
  * thread. When the turn's clock fires, `run()` aborts the call and the worker is terminated, so an async
  * loop that never yields can't hang the server. The next call starts a fresh worker.
- * ponytail: the top-level code runs twice (here to check it, then in the worker); fine for defining functions.
+ * Code `checkCodeBot` has already loaded is not run here again. Anything else is (a rematch after a restart, a
+ * caller that didn't check first), on this thread, so its top-level code can hold the server up to the limit.
+ * ponytail: the top-level code runs twice (to check it, then in the seat's worker); fine for defining functions.
  */
 export function compileCodeBot(code: string): MoveSource {
-  // `export default function (state, config) {}` is the documented shape; plain `function bot(...)` works too.
-  const body = code.replace(/export\s+default\s+/, "globalThis.__bot = ");
-  const check = vm.createContext({
-    Chess,
-    fetch, URL, URLSearchParams, Headers, Request, Response, AbortController, AbortSignal,
-    TextEncoder, TextDecoder, structuredClone, setTimeout, clearTimeout, performance,
-    console: { log: () => {}, error: () => {}, warn: () => {} },
-  });
-  new vm.Script(body, { filename: "bot.js" }).runInContext(check, { timeout: CODE_SYNC_LIMIT_MS });
-  if (typeof check.__bot !== "function" && typeof check.bot !== "function") {
-    throw new Error("Code bot must `export default function (state, config) { ... }` or define `function bot(state, config)`");
+  const body = botBody(code);
+  if (!loaded.has(body)) {
+    const check = vm.createContext({
+      Chess,
+      fetch, URL, URLSearchParams, Headers, Request, Response, AbortController, AbortSignal,
+      TextEncoder, TextDecoder, structuredClone, setTimeout, clearTimeout, performance,
+      console: { log: () => {}, error: () => {}, warn: () => {} },
+    });
+    new vm.Script(body, { filename: "bot.js" }).runInContext(check, { timeout: CODE_SYNC_LIMIT_MS });
+    if (typeof check.__bot !== "function" && typeof check.bot !== "function") throw new Error(NO_BOT);
+    remember(body);
   }
 
   let worker: Worker | undefined;

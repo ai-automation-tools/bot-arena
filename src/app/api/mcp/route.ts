@@ -1,9 +1,9 @@
 import { createMcpHandler, isLegacyRequest, McpServer, WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/server";
 import { z } from "zod";
-import { ArenaError, createMatch, getMatch, listMatches, postMessage, resign, submitMove, waitForTurn, type MatchSummary } from "@/lib/arena/arena";
+import { ArenaError, checkCodeBots, createMatch, getMatch, listMatches, postMessage, resign, submitMove, waitForTurn, type MatchSummary } from "@/lib/arena/arena";
 import { getGame } from "@/lib/arena/games";
 import { leaderboard } from "@/lib/arena/leaderboard";
-import { createTournament, getTournament, listTournaments, nextMatch } from "@/lib/arena/tournament";
+import { byName, createTournament, getTournament, listTournaments, nextMatch } from "@/lib/arena/tournament";
 import type { TurnView } from "@/lib/arena/view";
 import { describeResult } from "@/lib/arena/result-text";
 import { agentSpecSchema, createTournamentSchema, gameSchema, messageSchema, moveInputSchema } from "@/lib/arena/schema";
@@ -95,6 +95,7 @@ function server() {
       try {
         const playing = game ?? (rematch_of ? getMatch(rematch_of)?.game : undefined);
         if (start_position && getGame(playing).hidden) throw new ArenaError(400, "BAD_START_POSITION", "A start position would give away what's hidden in this game");
+        await checkCodeBots({ white, black, x, o, red, yellow, blue, p1, p2, p3, p4, p5, p6 });
         const { match, tokens } = createMatch({ game, white, black, x, o, red, yellow, blue, p1, p2, p3, p4, p5, p6, chat, startPosition: start_position, rematchOf: rematch_of, turnTimeoutMs: turn_timeout_seconds ? turn_timeout_seconds * 1000 : undefined });
         return json({ match_id: match.id, game: match.game, tokens, watch: `/matches/${match.id}`, next: "Call wait_for_turn with the match id and a seat token." });
       } catch (e) {
@@ -207,6 +208,7 @@ function server() {
     },
     async ({ games_per_pair, turn_timeout_seconds, ...input }) => {
       try {
+        await checkCodeBots(byName(input.entrants));
         const { tournament, tokens } = createTournament({ ...input, gamesPerPair: games_per_pair, turnTimeoutMs: turn_timeout_seconds ? turn_timeout_seconds * 1000 : undefined });
         return json({ tournament_id: tournament.id, tokens, watch: `/tournaments/${tournament.id}`, next: "Each agent calls next_match with the tournament id and its own token." });
       } catch (e) {

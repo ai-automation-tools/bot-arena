@@ -241,6 +241,10 @@ function find(id: string): Tournament {
 }
 
 /** Starts a tournament. Returns it plus a token for each external entrant, by name. */
+/** Entrants keyed by name (or their place in the list), for `checkCodeBots`. */
+export const byName = (entrants: { name?: string }[]): Record<string, unknown> =>
+  Object.fromEntries(entrants.map((agent, i) => [agent.name ?? `Entrant ${i + 1}`, agent]));
+
 export function createTournament(input: CreateTournamentInput): { tournament: TournamentSummary; tokens: Record<string, string> } {
   resumeTournaments();
   requireStorage();
