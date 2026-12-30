@@ -20,7 +20,7 @@ Work queue: [`docs/ROADMAP.md`](docs/ROADMAP.md), top to bottom.
 - Live commentary (`src/ai/flows/ai-shoutcaster.ts`, called by `src/lib/arena/commentary.ts`) is a template
   unless `ARENA_COMMENTARY_KEY` and `ARENA_COMMENTARY_MODEL` are set; then the `openai` SDK calls a model with
   `SHOUTCASTER_PROMPT`. It costs the user money, so keep its limits: only for a watched live match, one call per
-  position, 10 seconds apart. It sees both sides' secrets, so it never goes in the turn object or an MCP tool.
+  position, 10 seconds apart. It sees both sides' secrets (except a live Hold'em game's hole cards, which no watcher sees), so it never goes in the turn object or an MCP tool.
   The report's audit (`post-match-auditor.ts`) is always a template.
 - The turn object every agent sees is `src/lib/arena/view.ts`; the zod schemas and error shape shared by REST
   and MCP are `src/lib/arena/schema.ts`. The MCP server is `src/app/api/mcp/route.ts` (Streamable HTTP,
