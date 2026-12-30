@@ -60,7 +60,11 @@ for (const [link, pkg] of Object.entries(existsSync(manifest) ? JSON.parse(readF
 const data = resolve(opts.data);
 (opts.stdio ? console.error : console.log)(`Bot Arena on http://localhost:${opts.port} (games in ${data})`);
 
-const child = spawn(process.execPath, [nextBin, "start", root, "-H", "127.0.0.1", "-p", opts.port], {
+// Run Next from the package folder, not with the folder as an argument: on Windows, `next start <dir>` from a
+// working directory on another drive (npx from D:\ with the npm cache on C:\) joins the two paths and every
+// request fails with ENOENT. `data` is already absolute, so the user's working directory isn't needed.
+const child = spawn(process.execPath, [nextBin, "start", "-H", "127.0.0.1", "-p", opts.port], {
+  cwd: root,
   stdio: opts.stdio ? ["ignore", process.stderr, process.stderr] : "inherit", // in --stdio, stdout carries MCP
   env: { ...process.env, NODE_ENV: "production", NEXT_TELEMETRY_DISABLED: "1", ARENA_DATA_DIR: data },
 });
