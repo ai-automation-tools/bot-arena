@@ -6,7 +6,7 @@ import { initializeMatch, processTurn, startMatch } from "../match-state-manager
 import { agentName, compileCodeBot, houseBot, webhookBot, type AgentSpec, type MoveSource } from "./agents";
 import { PrivateWebhookAddressError, refuseObviouslyPrivate, servesOtherMachines, webhookGuardOn } from "./webhook-guard";
 import { HOUSE_BOTS, type HouseBotId } from "../house-bots";
-import { getGame, leftMove, type GameDef, type GameId, type MoveInput, type MoveRecord } from "./games";
+import { GAMES, getGame, leftMove, type GameDef, type GameId, type MoveInput, type MoveRecord } from "./games";
 import { MAX_MESSAGES, MESSAGE_GAP_MS, TURN_MESSAGES, type ChatMessage } from "./chat";
 import { getSettings } from "./settings";
 import type { TurnView } from "./view";
@@ -674,7 +674,32 @@ function upgrade(s: MatchSummary | SavedV2): MatchSummary {
   return { ...rest, game: "chess", players: { white, black }, position: fen, startPosition: startFen };
 }
 
-const readSaved = (file: string) => upgrade(JSON.parse(readFileSync(file, "utf8")));
+/**
+ * Enough of a saved match for the list, the pages and the leaderboard to read it. A file in the folder that parses
+ * but isn't one (hand-edited, copied in, half of something else) is skipped like one that doesn't parse.
+ */
+function isSavedMatch(s: unknown): s is MatchSummary {
+  if (!s || typeof s !== "object") return false;
+  const m = s as Partial<MatchSummary>;
+  const players = m.players && typeof m.players === "object" ? Object.values(m.players) : [];
+  return (
+    typeof m.id === "string" && typeof m.createdAt === "string" && typeof m.status === "string" &&
+    typeof m.game === "string" && m.game in GAMES &&
+    players.length >= 2 && players.every((p) => !!p && typeof p.name === "string") &&
+    typeof m.position === "string" && Array.isArray(m.moves) && m.moves.every((mv) => !!mv && typeof mv.san === "string") &&
+    (m.result == null || (typeof m.result === "object" && typeof m.result.reason === "string"))
+  );
+}
+
+function readSaved(file: string): MatchSummary {
+  const raw: unknown = JSON.parse(readFileSync(file, "utf8"));
+  const saved = raw && typeof raw === "object" ? upgrade(raw as MatchSummary | SavedV2) : raw;
+  if (!isSavedMatch(saved)) throw new Error("not a saved match");
+  return saved;
+}
+
+/** Files already reported as unreadable, so a list that runs on every page load says it once. */
+const skipped = new Set<string>();
 
 // Saved games parsed once and kept while the file is unchanged: listing stats each file instead of parsing it.
 const savedCache = new Map<string, { mtimeMs: number; size: number; summary: MatchSummary }>();
@@ -721,7 +746,11 @@ export function listMatches(): MatchSummary[] {
       try {
         const s = readSavedCached(file);
         all.set(s.id, s);
-      } catch { /* skip a corrupt file */ }
+      } catch (e) {
+        // Skip it: one bad file mustn't take the list, the Matches page and the leaderboard down with it.
+        if (!skipped.has(file)) console.error(`[arena] skipping ${f} in the saved matches: ${e instanceof Error ? e.message : e}`);
+        skipped.add(file);
+      }
     }
   } catch { /* no saved matches yet */ }
   for (const file of savedCache.keys()) if (!seen.has(file)) savedCache.delete(file);
