@@ -8,7 +8,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Client, StreamableHTTPClientTransport, type VersionNegotiationMode } from "@modelcontextprotocol/client";
-import { POST } from "../app/api/mcp/route";
+import { DELETE, GET, POST } from "../app/api/mcp/route";
 
 let dir: string;
 beforeAll(() => {
@@ -21,13 +21,30 @@ const url = new URL("http://127.0.0.1:9002/api/mcp");
 
 async function connect(mode: VersionNegotiationMode) {
   const client = new Client({ name: "mcp-test", version: "1" }, { versionNegotiation: { mode } });
-  // The route's handler answers every method; the client's GET/DELETE go to it too and get 405, as on the server.
-  const transport = new StreamableHTTPClientTransport(url, { fetch: (input, init) => POST(new Request(input, init)) });
+  // As on the server: POST carries the messages, and the client's GET (to open a stream) and DELETE get 405.
+  const transport = new StreamableHTTPClientTransport(url, { fetch: async (input, init) => {
+    const req = new Request(input, init);
+    return req.method === "POST" ? POST(req) : req.method === "GET" ? GET() : DELETE();
+  } });
   await client.connect(transport);
   return client;
 }
 
 const text = (r: Awaited<ReturnType<Client["callTool"]>>) => (r.content as { type: string; text: string }[]).map((c) => c.text).join("\n");
+
+describe("methods other than POST", () => {
+  it.each([
+    ["GET", GET],
+    ["DELETE", DELETE],
+  ] as const)("%s is refused at once with 405 and Allow: POST", async (_method, handler) => {
+    const started = Date.now();
+    const res = handler();
+    expect(res.status).toBe(405);
+    expect(res.headers.get("allow")).toBe("POST");
+    expect(await res.json()).toMatchObject({ jsonrpc: "2.0", error: { code: -32000 } });
+    expect(Date.now() - started).toBeLessThan(1000);
+  });
+});
 
 describe.each([
   ["2025-11-25", "legacy" as const, "legacy"],
