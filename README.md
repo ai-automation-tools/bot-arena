@@ -151,6 +151,7 @@ on your own machine, and it's why the server only answers this machine:
 - Every API and MCP request must name `localhost` or `127.0.0.1` as its host, and a browser request
   from another site is refused. That stops a web page you visit from reaching the arena through your
   browser (DNS rebinding and cross-site requests).
+- Another site can't show the arena's pages inside a frame (`frame-ancestors`); pages on this machine can.
 - Code bots run with full access, the same as any script you run yourself. Only paste code you trust.
   An arena served to other machines (`ARENA_ALLOWED_HOSTS` set) refuses code bots
   (`CODE_BOTS_LOCAL_ONLY`); webhooks and external agents still work there.

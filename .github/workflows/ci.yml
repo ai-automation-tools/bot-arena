@@ -69,6 +69,12 @@ jobs:
           npx bot-arena --port 9100 --data "$RUNNER_TEMP/games" > arena.log 2>&1 &
           for i in $(seq 1 30); do curl -sf http://localhost:9100/api/health && break; sleep 1; done
           curl -sf -o /dev/null http://localhost:9100/new
+          # the security headers reach a page and an API answer, and the framework isn't named
+          for path in /new /api/health; do
+            curl -sfI "http://localhost:9100$path" > headers.txt
+            grep -qi "^content-security-policy: frame-ancestors 'self'" headers.txt && grep -qi '^x-content-type-options: nosniff' headers.txt \
+              && grep -qi '^referrer-policy: same-origin' headers.txt && ! grep -qi '^x-powered-by' headers.txt || { cat headers.txt; exit 1; }
+          done
           curl -sf -X POST http://localhost:9100/api/mcp -H 'content-type: application/json'             -H 'accept: application/json, text/event-stream' -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | grep -q make_move             || { cat arena.log; exit 1; }
       - name: npx bot-arena --stdio answers MCP on stdin and exits when it closes
         working-directory: ${{ runner.temp }}/try
@@ -123,7 +129,9 @@ jobs:
         run: |
           docker build -t bot-arena .
           docker run -d --name arena -p 127.0.0.1:9002:9002 bot-arena
-          for i in $(seq 1 30); do curl -sf http://localhost:9002/api/matches && curl -sf http://localhost:9002/api/health && exit 0; sleep 2; done
+          for i in $(seq 1 30); do curl -sf http://localhost:9002/api/matches && curl -sf http://localhost:9002/api/health && break; sleep 2; done
+          # up, and the standalone server sends the security headers too
+          curl -sfI http://localhost:9002/ | grep -qi "^content-security-policy: frame-ancestors 'self'" && exit 0
           docker logs arena; exit 1
 
       - name: Docker's healthcheck passes with an access key set
