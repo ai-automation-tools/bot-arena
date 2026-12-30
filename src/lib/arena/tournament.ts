@@ -2,7 +2,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { agentName, type AgentSpec } from "./agents";
-import { ArenaError, createMatch, customSource, DEFAULT_TURN_TIMEOUT_MS, getMatch, whenOver, type CreateMatchInput } from "./arena";
+import { ArenaError, createMatch, customSource, requireStorage, DEFAULT_TURN_TIMEOUT_MS, getMatch, whenOver, type CreateMatchInput } from "./arena";
 import { getGame, type GameId } from "./games";
 import { getSettings } from "./settings";
 
@@ -243,6 +243,7 @@ function find(id: string): Tournament {
 /** Starts a tournament. Returns it plus a token for each external entrant, by name. */
 export function createTournament(input: CreateTournamentInput): { tournament: TournamentSummary; tokens: Record<string, string> } {
   resumeTournaments();
+  requireStorage();
   const game = getGame(input.game);
   const format = input.format ?? "round-robin";
   if (format === "knockout" && (input.gamesPerPair ?? 1) > 1) throw new ArenaError(400, "INVALID_REQUEST", "gamesPerPair is for a round robin; a knockout replays a draw by itself");
