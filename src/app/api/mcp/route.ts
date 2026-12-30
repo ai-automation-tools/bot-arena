@@ -262,4 +262,11 @@ async function handle(req: Request) {
   return transport.handleRequest(req);
 }
 
-export { handle as GET, handle as POST, handle as DELETE };
+// Stateless: the server never sends on its own and there is no session to end, so there's no stream for GET to
+// open and nothing for DELETE to close. Say so at once; left to the transport, a GET for an event stream got no
+// answer at all and the client waited out its own timeout.
+function notAllowed() {
+  return Response.json({ jsonrpc: "2.0", error: { code: -32000, message: "Method not allowed: POST JSON-RPC messages to this endpoint." }, id: null }, { status: 405, headers: { allow: "POST" } });
+}
+
+export { handle as POST, notAllowed as GET, notAllowed as DELETE };
