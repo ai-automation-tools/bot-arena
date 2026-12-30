@@ -578,15 +578,23 @@ export function applyHoldemMove(state: HoldemState, notation: string): HoldemSta
 const viewer = (state: HoldemState, seat?: string) => state.seats.find((s) => s === seat);
 
 /**
+ * Pass as `seat` for someone watching a game that is still being played: no seed and no hole cards at all.
+ * A hand that reached showdown still shows its cards in `lastHand`, as it does to the seats.
+ */
+export const HOLDEM_WATCHER = "watcher";
+
+/**
  * Compact JSON position string.
  * - With `seat`: hides `seed` and masks the other seats' hole cards as `["??", "??"]`.
- * - Without `seat` (spectator, replay, saved match): includes `seed` and reveals every hand.
+ * - With `HOLDEM_WATCHER`: hides `seed` and masks every seat's hole cards.
+ * - Without `seat` (replay, saved match): includes `seed` and reveals every hand.
  */
 export function holdemPosition(state: HoldemState, seat?: string): string {
   const you = viewer(state, seat);
-  const hole = you ? Object.fromEntries(Object.entries(state.hole).map(([s, cards]) => [s, s === you ? cards : ["??", "??"]])) : state.hole;
+  const masked = you || seat === HOLDEM_WATCHER;
+  const hole = masked ? Object.fromEntries(Object.entries(state.hole).map(([s, cards]) => [s, s === you ? cards : ["??", "??"]])) : state.hole;
   return JSON.stringify({
-    ...(you ? {} : { seed: state.seed }),
+    ...(masked ? {} : { seed: state.seed }),
     hands: state.maxHands,
     ...(state.seats.length > 2 ? { players: state.seats.length, live: state.live } : {}),
     hand: state.handNumber,
@@ -617,7 +625,7 @@ export function holdemBoardText(state: HoldemState, seat?: string): string {
     ...state.seats.map((s) => {
       if (holdemOut(state, s) && !state.hole[s]) return `${s}: out`;
       const role = holdemRole(dealt, state.button, s);
-      const cards = !you || you === s ? state.hole[s].join(" ") : "?? ??";
+      const cards = seat !== HOLDEM_WATCHER && (!you || you === s) ? state.hole[s].join(" ") : "?? ??";
       const folded = state.seats.length > 2 && !state.live.includes(s) ? "  folded" : "";
       return `${s}${role && ` (${role})`}: [${cards}]  stack ${state.stacks[s]}  bet ${state.streetBet[s]}${folded}${state.currentPlayer === s && !state.finished ? "  <-- to act" : ""}`;
     }),

@@ -54,6 +54,8 @@ interface LiveMatch {
   interrupt?: () => void;
   /** Aborts the current turn's call (a webhook's request), so a resign doesn't wait on it. */
   abort?: AbortController;
+  /** `publicFrames`, kept until another move is played. */
+  frames?: string[];
 }
 
 /** How one seat played: what the match report shows. */
@@ -96,6 +98,12 @@ export interface MatchSummary {
   stats?: Record<string, SeatStats>;
   /** The tournament it was played in. */
   tournament?: string;
+  /**
+   * Only while a game that hides its seats' secrets from watchers is live (Hold'em), and only from `getMatch`:
+   * the position after each ply as anyone may see it, the start first. `position` and `startPosition` are
+   * masked the same way until the game ends; the saved match has everything.
+   */
+  positions?: string[];
 }
 
 // Route handlers can load this module more than once in dev; one registry per process.
@@ -522,9 +530,34 @@ function result(m: LiveMatch): MatchSummary["result"] {
   return r ? { outcome: r.outcome, winner: r.winnerId ?? null, reason: r.reason } : null;
 }
 
-export function summarize(m: LiveMatch): MatchSummary {
+/**
+ * Every position of a live match as anyone may see it: the start, then one per ply. A watcher can't replay a game
+ * whose start position (the deck's seed) is kept from them, so the arena replays it and masks each step.
+ */
+function publicFrames(m: LiveMatch, moves: string[]): string[] {
+  if (m.frames?.length === moves.length + 1) return m.frames;
+  const game = m.game;
+  let state = game.create(m.startPosition);
+  const frames = [game.publicPosition!(state)];
+  for (const san of moves) {
+    const left = game.leave && Object.keys(m.seats).find((s) => san === leftMove(s));
+    if (left) state = game.leave!(state, left);
+    else {
+      const parsed = game.parse(state, san);
+      if ("error" in parsed) throw new Error(`move ${san} of match ${m.id} doesn't replay: ${parsed.error}`);
+      state = game.protocol.applyMove(state, parsed.move, game.protocol.getNextPlayer(state, ""));
+    }
+    frames.push(game.publicPosition!(state));
+  }
+  return (m.frames = frames);
+}
+
+/** `frames`: include `positions` for a live game that hides its secrets from watchers (the match page's replay). */
+export function summarize(m: LiveMatch, { frames = false } = {}): MatchSummary {
   const played = m.state.turns.filter((t) => t.legal || t.left);
   const moves = history(m);
+  // Hands stay hidden from watchers while the game is on. Once it ends (and in the saved file) everything shows.
+  const masked = m.state.status === "in-progress" && !!m.game.publicPosition;
   return {
     id: m.id,
     game: m.game.id as GameId,
@@ -533,8 +566,9 @@ export function summarize(m: LiveMatch): MatchSummary {
     players: Object.fromEntries(Object.keys(m.seats).map((c) => [c, { name: m.seats[c].name, kind: m.seats[c].kind, bot: m.seats[c].bot }])),
     turnTimeoutMs: m.turnTimeoutMs,
     toMove: toMove(m),
-    position: m.game.position(m.state.gameState),
-    startPosition: m.startPosition,
+    position: masked ? m.game.publicPosition!(m.state.gameState) : m.game.position(m.state.gameState),
+    startPosition: masked ? publicFrames(m, moves)[0] : m.startPosition,
+    ...(masked && frames ? { positions: publicFrames(m, moves) } : {}),
     // Moves replayed after a restart lost their timing: spec.moves holds exactly those.
     moves: played.map((t, i) => ({ ...(t.left ? { san: moves[i] } : m.game.record(t.execution.move, moves[i])), ...(!t.left && i >= m.spec.moves.length ? { ms: t.execution.executionTimeMs } : {}) })),
     result: result(m),
@@ -766,7 +800,7 @@ function readSavedCached(file: string): MatchSummary {
 export function getMatch(id: string): MatchSummary | null {
   resumeMatches();
   const m = matches.get(id);
-  if (m) return summarize(m);
+  if (m) return summarize(m, { frames: true });
   // The id comes from a URL. Only letters, digits, _ and - survive, and the path must still be inside the folder.
   const folder = resolve(dataDir());
   const file = resolve(folder, `${id.replace(/[^\w-]/g, "")}.json`);
@@ -778,10 +812,15 @@ export function getMatch(id: string): MatchSummary | null {
   }
 }
 
-/** The board as text, everything showing, for a match still in memory. Spectators only: never send it to a seat. */
+/**
+ * The board as text for a match still in memory, as someone watching sees it: everything, except in a live game
+ * that hides its seats' secrets from watchers (Hold'em). Spectators only: never send it to a seat.
+ */
 export function spectatorBoard(id: string): string | null {
   const m = matches.get(id);
-  return m ? m.game.board(m.state.gameState) : null;
+  if (!m) return null;
+  const live = m.state.status === "in-progress" && m.game.publicBoard;
+  return live ? m.game.publicBoard!(m.state.gameState) : m.game.board(m.state.gameState);
 }
 
 /**

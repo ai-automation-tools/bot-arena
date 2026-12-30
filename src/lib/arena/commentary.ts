@@ -6,7 +6,8 @@ import { describeResult } from "./result-text";
 /**
  * Commentary on a match for the people watching it. The match page asks for it, so a model is only called
  * for a match someone has open, and at most once per GAP_MS however many are watching.
- * It sees the spectator's board, both sides' secrets included: never put it in anything a seat reads.
+ * It sees the spectator's board, both sides' secrets included (except a live Hold'em game's hole cards, which no
+ * watcher sees): never put it in anything a seat reads.
  */
 export type CommentaryMode = AiShoutcasterInput["commentaryMode"];
 export interface Commentary {

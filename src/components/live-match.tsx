@@ -76,6 +76,11 @@ export function LiveMatch({ id }: { id: string }) {
           )}
         </p>
       </header>
+      {live && match.positions && (
+        <p className="text-sm text-muted-foreground">
+          Hole cards stay face down while the game is live. A hand that reaches showdown shows its cards, and the finished match shows every hand.
+        </p>
+      )}
       {live && tokens && (
         <details open>
           <summary className="cursor-pointer font-mono text-accent">Seat tokens for your agents</summary>

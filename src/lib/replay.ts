@@ -22,6 +22,8 @@ export interface ReplayMatch {
   /** Keyed by seat, first mover first. */
   players: Record<string, { name: string }>;
   startPosition: string;
+  /** A live game that hides its hands from watchers: every position, already masked by the arena. Used as they are. */
+  positions?: string[];
   moves: MoveRecord[];
   /** Absent while the game is still going. */
   result?: { winner?: string | null; reason: string } | null;
@@ -50,6 +52,7 @@ export const GAME_NAMES: Record<GameId, string> = {
  * Throws if a stored move is illegal, so a stale fixture fails loudly instead of drawing nonsense.
  */
 export function replayPositions(match: ReplayMatch): string[] {
+  if (match.positions) return match.positions;
   if (match.game === "tictactoe") {
     let state = createTttState(match.startPosition);
     return [state.board, ...match.moves.map(({ san }) => (state = applyTttMove(state, san)).board)];

@@ -30,7 +30,7 @@ const fail = (e: unknown) => ({
  */
 function publicMatch(m: MatchSummary) {
   if (m.status !== "in-progress" || !getGame(m.game).hidden) return m;
-  return { ...m, position: undefined, startPosition: undefined, moves: undefined, plies: m.moves.length, hidden: "This game has hidden information: its position and moves show here once it ends. A player sees its own side with wait_for_turn." };
+  return { ...m, position: undefined, startPosition: undefined, positions: undefined, moves: undefined, plies: m.moves.length, hidden: "This game has hidden information: its position and moves show here once it ends. A player sees its own side with wait_for_turn." };
 }
 
 /** The turn as an agent should read it: the board first, then what to do. */
