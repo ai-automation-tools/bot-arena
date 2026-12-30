@@ -3,7 +3,7 @@ import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, wri
 import { join, resolve, sep } from "node:path";
 import type { BotExecutionResult, MatchState } from "../match-runner";
 import { initializeMatch, processTurn, startMatch } from "../match-state-manager";
-import { agentName, compileCodeBot, houseBot, webhookBot, type AgentSpec, type MoveSource } from "./agents";
+import { agentName, checkCodeBot, compileCodeBot, houseBot, webhookBot, type AgentSpec, type MoveSource } from "./agents";
 import { PrivateWebhookAddressError, refuseObviouslyPrivate, servesOtherMachines, webhookGuardOn } from "./webhook-guard";
 import { HOUSE_BOTS, type HouseBotId } from "../house-bots";
 import { GAMES, getGame, leftMove, type GameDef, type GameId, type MoveInput, type MoveRecord } from "./games";
@@ -235,6 +235,24 @@ export function createMatch(request: CreateMatchInput, tournament?: { id: string
     ...(tournament ? { tournament: tournament.id } : {}),
   });
   return { match: summarize(live), tokens };
+}
+
+/**
+ * Loads every code bot among these agents (by seat or name) off the server's thread, and throws BAD_BOT_CODE for
+ * one that doesn't load. Await it before `createMatch` or `createTournament`, which check on the server's
+ * thread what this hasn't. On an arena that refuses code bots nothing is run: `customSource` says why.
+ */
+export async function checkCodeBots(agents: Record<string, unknown>): Promise<void> {
+  if (servesOtherMachines()) return;
+  for (const [who, agent] of Object.entries(agents)) {
+    const a = agent as { kind?: unknown; code?: unknown } | null | undefined;
+    if (a?.kind !== "code" || typeof a.code !== "string") continue;
+    try {
+      await checkCodeBot(a.code);
+    } catch (e) {
+      throw new ArenaError(400, "BAD_BOT_CODE", `${who} code bot: ${(e as Error).message}`);
+    }
+  }
 }
 
 /** A code bot or webhook as something that moves, or an ArenaError when this arena won't run it. */

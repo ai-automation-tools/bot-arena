@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createMatch, listMatches } from "@/lib/arena/arena";
+import { checkCodeBots, createMatch, listMatches } from "@/lib/arena/arena";
 import { apiError, createMatchSchema } from "@/lib/arena/schema";
 
 export const dynamic = "force-dynamic";
@@ -17,6 +17,7 @@ export function GET() {
 export async function POST(req: Request) {
   try {
     const input = createMatchSchema.parse(await req.json());
+    await checkCodeBots(input);
     return NextResponse.json(createMatch(input), { status: 201 });
   } catch (e) {
     return apiError(e);

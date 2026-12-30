@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { apiError, createTournamentSchema } from "@/lib/arena/schema";
-import { createTournament, listTournaments } from "@/lib/arena/tournament";
+import { checkCodeBots } from "@/lib/arena/arena";
+import { byName, createTournament, listTournaments } from "@/lib/arena/tournament";
 
 export const dynamic = "force-dynamic";
 
@@ -15,7 +16,9 @@ export function GET() {
  */
 export async function POST(req: Request) {
   try {
-    return NextResponse.json(createTournament(createTournamentSchema.parse(await req.json())), { status: 201 });
+    const input = createTournamentSchema.parse(await req.json());
+    await checkCodeBots(byName(input.entrants));
+    return NextResponse.json(createTournament(input), { status: 201 });
   } catch (e) {
     return apiError(e);
   }
