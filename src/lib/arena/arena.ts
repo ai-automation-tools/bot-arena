@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve, sep } from "node:path";
 import type { BotExecutionResult, MatchState } from "../match-runner";
 import { initializeMatch, processTurn, startMatch } from "../match-state-manager";
 import { agentName, compileCodeBot, houseBot, webhookBot, type AgentSpec, type MoveSource } from "./agents";
@@ -717,8 +717,12 @@ export function getMatch(id: string): MatchSummary | null {
   resumeMatches();
   const m = matches.get(id);
   if (m) return summarize(m);
+  // The id comes from a URL. Only letters, digits, _ and - survive, and the path must still be inside the folder.
+  const folder = resolve(dataDir());
+  const file = resolve(folder, `${id.replace(/[^\w-]/g, "")}.json`);
+  if (!file.startsWith(folder + sep)) return null;
   try {
-    return readSaved(join(dataDir(), `${id.replace(/[^\w-]/g, "")}.json`));
+    return readSaved(file);
   } catch {
     return null;
   }
