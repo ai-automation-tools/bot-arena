@@ -99,6 +99,21 @@ export function checkCodeBot(code: string, limit = CODE_SYNC_LIMIT_MS): Promise<
   });
 }
 
+/** The same check as `checkCodeBot`, on the calling thread: it holds the server until the code returns or the limit fires. */
+function loadOnThisThread(body: string) {
+  const check = vm.createContext({
+    Chess,
+    fetch, URL, URLSearchParams, Headers, Request, Response, AbortController, AbortSignal,
+    TextEncoder, TextDecoder, structuredClone, setTimeout, clearTimeout, performance,
+    console: { log: () => {}, error: () => {}, warn: () => {} },
+  });
+  new vm.Script(body, { filename: "bot.js" }).runInContext(check, { timeout: CODE_SYNC_LIMIT_MS });
+  if (typeof check.__bot !== "function" && typeof check.bot !== "function") {
+    throw new Error(NO_BOT);
+  }
+  remember(body);
+}
+
 /**
  * Checks the code here, so a bad bot is refused before the match exists, then runs each call in a worker
  * thread. When the turn's clock fires, `run()` aborts the call and the worker is terminated, so an async
@@ -109,17 +124,7 @@ export function checkCodeBot(code: string, limit = CODE_SYNC_LIMIT_MS): Promise<
  */
 export function compileCodeBot(code: string): MoveSource {
   const body = botBody(code);
-  if (!loaded.has(body)) {
-    const check = vm.createContext({
-      Chess,
-      fetch, URL, URLSearchParams, Headers, Request, Response, AbortController, AbortSignal,
-      TextEncoder, TextDecoder, structuredClone, setTimeout, clearTimeout, performance,
-      console: { log: () => {}, error: () => {}, warn: () => {} },
-    });
-    new vm.Script(body, { filename: "bot.js" }).runInContext(check, { timeout: CODE_SYNC_LIMIT_MS });
-    if (typeof check.__bot !== "function" && typeof check.bot !== "function") throw new Error(NO_BOT);
-    remember(body);
-  }
+  if (!loaded.has(body)) loadOnThisThread(body);
 
   let worker: Worker | undefined;
   const stop = () => {
