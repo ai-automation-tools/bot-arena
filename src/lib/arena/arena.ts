@@ -204,6 +204,7 @@ function withRematch(input: CreateMatchInput): CreateMatchInput {
  */
 export function createMatch(request: CreateMatchInput, tournament?: { id: string; tokens: Record<string, string | undefined> }): { match: MatchSummary; tokens: Record<string, string> } {
   resumeMatches();
+  requireStorage();
   const input = withRematch(request);
   const game = getGame(input.game);
   const agents: Record<string, AgentSpec> = {};
@@ -359,6 +360,37 @@ export function resumeMatches(): number {
     }
   }
   return n;
+}
+
+/**
+ * Why games can't be saved right now, or null when they can: the data folder is a file, read-only, full, or can't
+ * be made. Asked before a match or tournament starts, since one that can't be saved would play, report itself
+ * finished and be gone at the next start. It writes a small probe file, so the answer is kept for a few seconds.
+ */
+const STORAGE_CHECK_MS = 5000;
+let storage: { root: string; at: number; problem: string | null } | undefined;
+export function storageProblem(): string | null {
+  const root = resolve(process.env.ARENA_DATA_DIR || ".arena");
+  if (storage && storage.root === root && Date.now() - storage.at < STORAGE_CHECK_MS) return storage.problem;
+  let problem: string | null = null;
+  try {
+    for (const d of [dataDir(), liveDir()]) mkdirSync(d, { recursive: true });
+    const probe = join(liveDir(), `.write-test-${process.pid}`);
+    writeFileSync(probe, "");
+    rmSync(probe, { force: true });
+  } catch (e) {
+    const why = (e as NodeJS.ErrnoException).code ?? (e instanceof Error ? e.message : String(e));
+    problem = `Games can't be saved in ${root} (${why}). Point ARENA_DATA_DIR (or --data) at a folder the arena can write to, then start it again.`;
+    if (storage?.problem !== problem) console.error(`[arena] ${problem}`);
+  }
+  storage = { root, at: Date.now(), problem };
+  return problem;
+}
+
+/** Throws STORAGE_UNAVAILABLE when a new game couldn't be saved. */
+export function requireStorage() {
+  const problem = storageProblem();
+  if (problem) throw new ArenaError(503, "STORAGE_UNAVAILABLE", problem);
 }
 
 /** Write then rename, so a crash mid-write leaves the old file (or a stray `.tmp`), never half a JSON file. */

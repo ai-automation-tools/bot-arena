@@ -5,7 +5,7 @@
 import { execFile, execFileSync, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
 import { mkdtempSync, rmSync } from 'node:fs';
-import { createServer } from 'node:net';
+import { connect, createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -97,7 +97,9 @@ try {
   const hookPort = await freePort();
   const hook = spawn(process.execPath, ['examples/node-webhook/agent.mjs'], { env: { ...process.env, PORT: String(hookPort) }, stdio: 'ignore', detached: !win });
   children.push(hook);
-  await sleep(500);
+  // Wait until it listens: a fixed pause lost the race on a busy machine, and the first games forfeited.
+  const listening = () => new Promise((r) => connect(hookPort, '127.0.0.1').once('connect', function () { this.destroy(); r(true); }).once('error', () => r(false)));
+  for (let i = 0; i < 100 && !(await listening()); i++) await sleep(150);
   for (const { game, me, them } of GAMES) {
     const res = await fetch(`${base}/api/matches`, {
       method: 'POST',

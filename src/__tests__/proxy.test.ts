@@ -3,6 +3,9 @@
  *
  * The request guard: host and origin checks on the API, and the optional ARENA_API_KEY on everything.
  */
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { NextRequest } from "next/server";
 import { proxy } from "../proxy";
 import { POST as unlock } from "../app/api/unlock/route";
@@ -12,6 +15,14 @@ import { sameSitePath } from "../lib/utils";
 const req = (path: string, headers: Record<string, string> = {}) =>
   new NextRequest(new URL(path, "http://localhost:9002"), { headers: { host: "localhost:9002", ...headers } });
 const passes = (res: Response) => res.headers.get("x-middleware-next") === "1";
+
+// /api/health tries the data folder, so give it one of its own.
+let dir: string;
+beforeAll(() => {
+  dir = mkdtempSync(join(tmpdir(), "arena-proxy-"));
+  process.env.ARENA_DATA_DIR = dir;
+});
+afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
 afterEach(() => {
   delete process.env.ARENA_API_KEY;
@@ -117,7 +128,8 @@ describe("with ARENA_API_KEY", () => {
     expect(passes(proxy(req("/api/health")))).toBe(true);
     expect(proxy(req("/api/health", { host: "evil.example" })).status).toBe(403);
     expect(proxy(req("/api/matches")).status).toBe(401);
-    expect(await (await health()).json()).toEqual({ ok: true });
+    // open to anyone, so it says the server is up and whether games can be saved, and nothing else
+    expect(await (await health()).json()).toEqual({ ok: true, storage: "ok" });
   });
 
   it("unlock sets the httpOnly cookie for the right key only", async () => {
