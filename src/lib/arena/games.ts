@@ -23,7 +23,7 @@ import {
   type BattleshipMove, type BattleshipState,
 } from "../protocols/battleship";
 import {
-  HOLDEM_HOUSE_BOTS, HOLDEM_SEATS, createHoldemState, holdemBoardText, holdemExtraView, holdemLegalMoves, holdemOut, holdemPosition,
+  HOLDEM_HOUSE_BOTS, HOLDEM_SEATS, HOLDEM_WATCHER, createHoldemState, holdemBoardText, holdemExtraView, holdemLegalMoves, holdemOut, holdemPosition,
   holdemProtocol, leaveHoldem, parseHoldemMove, type HoldemMove, type HoldemSeat, type HoldemState,
 } from "../protocols/holdem";
 import {
@@ -69,6 +69,12 @@ export interface GameDef<S = unknown, M = unknown> {
   houseBotName(bot: HouseBotId): string;
   /** A house bot's move, in a notation `parse` reads. */
   houseBot(bot: HouseBotId, seed: number): (state: S, seat: string, timeoutMs: number) => MoveInput;
+  /**
+   * The position and board anyone may see while the game is being played: no seat's secrets. A hidden-information
+   * game without these shows everything to whoever watches it live.
+   */
+  publicPosition?(state: S): string;
+  publicBoard?(state: S): string;
   /** Extra fields for the turn view, e.g. chess's FEN or Battleship's per-seat fleet and sunk ships. */
   extraView?(state: S, seat?: string): Record<string, unknown>;
   /** Move history as `seat` is allowed to see it while a hidden-information game is in progress. */
@@ -251,6 +257,8 @@ const holdem: GameDef<HoldemState, HoldemMove> = {
   create: (start, players) => createHoldemState(start, players),
   position: (s, seat) => holdemPosition(s, seat),
   board: (s, seat) => holdemBoardText(s, seat),
+  publicPosition: (s) => holdemPosition(s, HOLDEM_WATCHER),
+  publicBoard: (s) => holdemBoardText(s, HOLDEM_WATCHER),
   legalMoves: (s) => holdemLegalMoves(s),
   parse: (s, input) => parseHoldemMove(s, input),
   record: (_m, san) => ({ san }),
