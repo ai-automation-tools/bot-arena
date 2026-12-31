@@ -10,6 +10,10 @@
 
 ---
 
+## 2026-12-31
+
+- **Security** lockfile bumps for two advisories: `ws` 8.23.1 to 8.23.4 ([GHSA-8862-65x6-997w](https://github.com/advisories/GHSA-8862-65x6-997w), [GHSA-25qv-j4h4-x525](https://github.com/advisories/GHSA-25qv-j4h4-x525)) and the test tooling's `js-yaml` 3.15.2 to 3.15.3 ([GHSA-2xrw-5p2q-h55j](https://github.com/advisories/GHSA-2xrw-5p2q-h55j)). The upstream check also queued the arm64 image build that stopped the 0.5.0 release, dropping Node 20, which is past its end of life, and the `glob` and `parse5` advisories in the test tooling. *(roadmap: Upstream changes)*
+
 ## 2026-12-29
 
 - **Changed** what a watcher sees of a live Texas Hold'em match: no seat's hole cards and no deck seed, on the match page, in `GET /api/matches/:id` and `GET /api/matches`, and in what a commentary model is sent. Cards show face down; a hand that reaches showdown shows its cards, and the finished match shows every hand at every step, as before. While it's live the match also carries `positions`, each step already masked, which the match page draws. Liar's Dice and Battleship are unchanged. *(roadmap: Technical test findings)*
